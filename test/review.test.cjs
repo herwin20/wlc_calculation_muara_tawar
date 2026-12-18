@@ -1,0 +1,20 @@
+const test=require('node:test'),assert=require('node:assert/strict'),assess=require('../ui/review'),{run,units}=require('../ui/model')
+const seed=require('../data/seed.json')
+for(let m=0;m<2;m++)test('Kesimpulan dan perubahan status untuk skenario '+m,()=>{
+ const d=structuredClone(seed)
+ const calculate=()=>units.map(u=>run(d,u,m))
+ const a=calculate()
+ assert.deepEqual(a.map(x=>assess(x,a).pass),[true,true,true,false,true])
+ assert.equal(assess(a[0],a).npvRank,1)
+ assert.equal(assess(a[1],a).irrRank,1)
+ assert.match(assess(a[1],a).actions.join(' '),/2022/)
+ d.Parameter.find(r=>r[0]==='GT21')[15]=4
+ const b=calculate()
+ assert.equal(assess(b[3],b).pass,true)
+ d.Tahunan.find(r=>r[0]==='GT21'&&r[1]===2027)[9]=3000000
+ const c=calculate(),v=assess(c[3],c)
+ assert.equal(v.pass,false)
+ assert.equal(v.biggest[0].y,2027)
+ assert.notDeepEqual(v.actions,assess(b[3],b).actions)
+ assert.equal(assess({...a[0],irr:null},a).status,'IRR belum tersedia')
+})

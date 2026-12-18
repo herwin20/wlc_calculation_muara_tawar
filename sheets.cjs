@@ -8,25 +8,40 @@ const names = ["Tahunan", "Parameter"],
   cols = ["AA", "T"];
 let cached;
 function config() {
-  const id = JSON.parse(
-    fs.readFileSync(file("config.json"), "utf8"),
-  ).spreadsheetId?.trim();
+  let id = process.env.GOOGLE_SPREADSHEET_ID?.trim();
+  if (!id && process.env.VERCEL)
+    throw Error("Isi GOOGLE_SPREADSHEET_ID di Vercel.");
+  if (!id && fs.existsSync(file("config.json"))) {
+    id = JSON.parse(
+      fs.readFileSync(file("config.json"), "utf8"),
+    ).spreadsheetId?.trim();
+  }
   if (!id) return null;
   if (!/^[\w-]{15,160}$/.test(id))
-    throw Error("Masukkan ID spreadsheet saja di config.json.");
+    throw Error("Gunakan ID spreadsheet saja, tanpa URL.");
   return id;
 }
 async function token() {
   if (cached && Date.now() < cached.end) return cached.access;
   let key;
+  const rawKey = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
+  if (!rawKey && process.env.VERCEL)
+    throw Error("Isi GOOGLE_SERVICE_ACCOUNT_JSON di Vercel.");
   try {
     key = JSON.parse(
-      fs.readFileSync(file("credentials/service-account.json"), "utf8"),
+      rawKey ||
+        fs.readFileSync(file("credentials/service-account.json"), "utf8"),
     );
   } catch {
-    throw Error("Periksa credentials/service-account.json.");
+    throw Error(
+      rawKey
+        ? "Periksa format GOOGLE_SERVICE_ACCOUNT_JSON."
+        : "Periksa credentials/service-account.json.",
+    );
   }
-  if (key.type !== "service_account" || !key.client_email || !key.private_key)
+  if (typeof key?.private_key === "string")
+    key.private_key = key.private_key.replace(/\\n/g, "\n");
+  if (key?.type !== "service_account" || !key.client_email || !key.private_key)
     throw Error("Berkas kunci service account tidak valid.");
   const now = Math.floor(Date.now() / 1000),
     url = "https://oauth2.googleapis.com/token";

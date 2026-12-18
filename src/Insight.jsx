@@ -1,0 +1,533 @@
+import { useState, useMemo } from "react";
+import { fmt, money } from "./Shared";
+import { events, simulate } from "./analysis.cjs";
+const teal = "#007968",
+  red = "#bd4934",
+  blue = "#3158ba",
+  purple = "#7954ae",
+  gold = "#a26709";
+const labels = [
+  "Gabungan",
+  "Pendapatan vs biaya",
+  "Umur ekonomis",
+  "Arus kas terdiskonto",
+  "Sensitivitas",
+];
+const series = [
+  ["revEAC", "Pendapatan", teal],
+  ["costEAC", "Biaya", red],
+  ["profit", "Laba", blue],
+];
+const cashLines = [
+  ["netPV", "Proyek", teal],
+  ["equityPV", "Ekuitas", blue],
+];
+function Sensitivity({ data, s, year, reval }) {
+  const [step, stepTo] = useState(10),
+    [cap, capTo] = useState(50);
+  const bars = useMemo(
+    () => simulate(data, s, reval, year, step, cap),
+    [data, s, reval, year, step, cap],
+  );
+  const max = Math.max(
+    0.001,
+    ...bars.flatMap((b) => b.values.map((v) => Math.abs(v.delta))),
+  );
+  return (
+    <div className="sensitivity">
+      <div className="between">
+        <div>
+          <h2>Sensitivitas NPV proyek · {year}</h2>
+          <small>
+            NPV dasar Rp {money(s.netPV)} miliar · dampak dalam Rp miliar
+          </small>
+        </div>
+        <div className="actions">
+          {[
+            ["CAPEX (Rp miliar)", cap, [10, 25, 50, 100, 250], capTo],
+            ["Variasi", step, [1, 5, 10, 15, 20], stepTo],
+          ].map(([t, val, opts, fn]) => (
+            <label key={t}>
+              {t}
+              <select value={val} onChange={(e) => fn(+e.target.value)}>
+                {opts.map((n) => (
+                  <option key={n} value={n}>
+                    ±{n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="senrow small">
+        <b>Input {year}</b>
+        <span>Nilai uji</span>
+        <div className="ends">
+          <span>−{fmt(max, 3)}</span>
+          <span>0</span>
+          <span>+{fmt(max, 3)}</span>
+        </div>
+        <span>Δ NPV</span>
+      </div>
+      {bars.map((b) => (
+        <div className="senrow" key={b.name}>
+          <div>
+            <b>{b.name}</b>
+            <small>±{b.unit}</small>
+          </div>
+          <div>
+            {b.values.map(({ input }, i) => (
+              <div key={i}>
+                {i ? "↑" : "↓"} {b.cost ? money(input) : fmt(input) + "%"}
+              </div>
+            ))}
+          </div>
+          <div>
+            {b.values.map(({ delta }, i) => (
+              <div key={i} className="track">
+                <span
+                  style={{
+                    width: (Math.abs(delta) / max) * 50 + "%",
+                    background: delta < 0 ? red : teal,
+                    [delta < 0 ? "right" : "left"]: "50%",
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+          <div>
+            {b.values.map(({ delta }, i) => (
+              <div key={i} style={{ color: delta < 0 ? red : teal }}>
+                {delta > 0 ? "+" : ""}
+                {fmt(delta, 3)}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="help">
+        Setiap uji mengubah satu input pada {year} dan menghitung ulang NPV
+        1996–2036 tanpa menyimpan. CAPEX dan pemeliharaan dalam Rp miliar. EAF
+        dan NCF berubah dalam poin persentase (0–100), pemeliharaan secara
+        relatif. CAPEX minimum nol.
+      </p>
+      <p className="help">
+        NCF menyesuaikan produksi netto dan bruto untuk simulasi. Input biaya,
+        volume BB dan pendapatan yang sudah terisi tetap dipakai. Rumus otomatis
+        mengikuti perubahan. Dampak nol bisa terjadi karena input tetap atau
+        batas nilai.
+      </p>
+    </div>
+  );
+}
+function Timeline({ s, year, pick, tab }) {
+  const [over, hover] = useState(null),
+    [zoom, setZoom] = useState(false);
+  const cash = tab === 3,
+    life = tab === 2,
+    pair = tab === 1;
+  const now = Number(
+    new Intl.DateTimeFormat("en", {
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date()),
+  );
+  const { first, second, peak, cuts } = events(
+    s.rows,
+    cash ? "netPV" : "profit",
+  );
+  const lines = cash
+    ? cashLines
+    : life
+      ? series.slice(2)
+      : pair
+        ? series.slice(0, 2)
+        : series;
+  const rows = zoom ? s.rows.filter((r) => r.y >= 2010) : s.rows;
+  const start = rows[0].y,
+    end = rows.at(-1).y;
+  const active = rows.find((r) => r.y === (over ?? year)) || rows.at(-1);
+  const vals = rows.flatMap((r) => lines.map(([k]) => r[k] / 1000));
+  const bottom = Math.min(0, ...vals),
+    top = Math.max(0, ...vals);
+  const range = top - bottom || 1;
+  const step = Math.pow(10, Math.floor(Math.log10(range / 5)));
+  const tick =
+    ([1, 2, 2.5, 5, 10].find((a) => a * step >= range / 5) || 10) * step;
+  const low = Math.floor(bottom / tick) * tick,
+    high = Math.max(low + tick, Math.ceil(top / tick) * tick);
+  const ticks = Array.from(
+    { length: Math.round((high - low) / tick) + 1 },
+    (_, i) => low + i * tick,
+  );
+  const x = (v) => 85 + (900 * (v - start)) / (end - start),
+    y = (v) => 54 + (206 * (high - v / 1000)) / (high - low);
+  const base = pair ? "revEAC" : cash ? "netPV" : "profit";
+  const marks = cuts
+    .filter((c) => c.at >= start)
+    .map((c) => ({
+      at: c.at,
+      caption: cash
+        ? c === first
+          ? "Balik modal"
+          : c.touch
+            ? "Nol"
+            : c.up
+              ? "Naik"
+              : "Turun"
+        : c === first
+          ? "BEP 1"
+          : c === second
+            ? "BEP 2"
+            : c.touch
+              ? "Nol"
+              : c.up
+                ? "Naik"
+                : "Turun",
+      color: c.up ? teal : red,
+      value: pair ? c.level : 0,
+      year: c.year,
+      cut: true,
+    }));
+  if (!cash && peak.y >= start)
+    marks.push({
+      at: peak.y,
+      year: peak.y,
+      caption: "Maks.",
+      color: blue,
+      value: peak[base],
+    });
+  if (now >= start && now <= end)
+    marks.push({
+      at: now,
+      year: now,
+      caption: "Kini",
+      color: purple,
+      value: s.rows.find((r) => r.y === now)[base],
+    });
+  const lanes = [];
+  marks
+    .sort((a, b) => a.at - b.at)
+    .forEach((m) => {
+      m.cx = Math.max(89, Math.min(951, x(m.at)));
+      let lane = 0;
+      while (lanes[lane] > m.cx - 98) lane++;
+      lanes[lane] = m.cx;
+      m.lane = lane;
+    });
+  const extra = Math.max(0, lanes.length - 2) * 22;
+  const segments = rows.slice(1).flatMap((r, i) => {
+    const prev = rows[i],
+      a = prev[base],
+      b = r[base],
+      v = pair ? prev.costEAC : 0,
+      w = pair ? r.costEAC : 0;
+    const pts = [
+      [prev.y, a, v],
+      [r.y, b, w],
+    ];
+    if ((a - v) * (b - w) < 0) {
+      const t = (a - v) / (a - v - (b - w)),
+        z = a + t * (b - a);
+      pts.splice(1, 0, [prev.y + t, z, z]);
+    }
+    return pts.slice(1).map(([j, h, k], idx) => {
+      const [l, m, n] = pts[idx];
+      return (
+        <polygon
+          key={l}
+          points={[
+            [x(l), y(m)],
+            [x(j), y(h)],
+            [x(j), y(k)],
+            [x(l), y(n)],
+          ]
+            .map((p) => p.join(","))
+            .join(" ")}
+          fill={m + h >= n + k ? teal : red}
+          opacity=".11"
+        />
+      );
+    });
+  });
+  const cards = cash
+    ? [
+        [teal, "Balik modal proyek", first?.year ?? "Belum teramati"],
+        [blue, "NPV proyek akhir", money(s.netPV) + " miliar"],
+        [purple, "Tahun berjalan", now],
+      ]
+    : [
+        [teal, "BEP 1", first?.year ?? "Belum teramati"],
+        [red, "BEP 2", second?.year ?? "Belum teramati"],
+        [
+          blue,
+          "Maximum profit",
+          peak.y + " · " + money(peak.profit) + " miliar",
+        ],
+        [purple, "Tahun berjalan", now],
+      ];
+  return (
+    <>
+      <div className="between">
+        <div>
+          <h2>
+            {
+              [
+                "Biaya dan pendapatan tahunan ekuivalen",
+                "Pendapatan dan biaya ekuivalen",
+                "Umur ekonomis · laba ekuivalen",
+                "Arus kas kumulatif terdiskonto",
+              ][tab]
+            }
+          </h2>
+          <small>
+            {s.unit} · Rp miliar
+            {cash
+              ? " · termasuk investasi 1996"
+              : " per tahun · sebelum pajak"}{" "}
+            · Klik grafik untuk memilih tahun
+          </small>
+        </div>
+        <button className="mini" onClick={() => setZoom(!zoom)}>
+          {zoom ? "Tampilkan 1997–2036" : "Fokus 2010–2036"}
+        </button>
+      </div>
+      <div className="markbar">
+        {cards.map(([color, k, v]) => (
+          <button
+            key={k}
+            style={{ borderLeftColor: color }}
+            disabled={
+              !Number.isInteger(parseInt(v)) ||
+              parseInt(v) < 1997 ||
+              parseInt(v) > 2036 ||
+              k === "NPV proyek akhir"
+            }
+            onClick={() => {
+              setZoom(false);
+              pick(parseInt(v));
+            }}
+          >
+            <small>{k}</small>
+            <b>{v}</b>
+          </button>
+        ))}
+      </div>
+      <div className="readout">
+        <b>{active.y}</b>
+        {lines.map(([k, l, c]) => (
+          <span key={k} style={{ color: c }}>
+            {l} <b>{money(active[k])}</b>
+          </span>
+        ))}
+        {pair && (
+          <span>
+            Selisih <b>{money(active.profit)}</b>
+          </span>
+        )}
+      </div>
+      <div className="plot">
+        <svg
+          role="img"
+          aria-label={labels[tab] + " " + s.unit}
+          viewBox={"0 " + -extra + " 1020 " + (297 + extra)}
+          fontSize="12"
+          fill="#59717d"
+          onMouseLeave={() => hover(null)}
+        >
+          {ticks.map((t) => (
+            <g key={t}>
+              <path
+                d={"M85 " + y(t * 1000) + "H985"}
+                stroke={Math.abs(t) < 1e-8 ? "#718b99" : "#e2eaef"}
+              />
+              <text x="72" textAnchor="end" y={y(t * 1000) + 4}>
+                {fmt(t, tick < 1 ? 3 : tick % 1 ? 1 : 0)}
+              </text>
+            </g>
+          ))}
+          {!cash && peak.y < end && (
+            <rect
+              x={x(Math.max(start, peak.y))}
+              y="54"
+              width={985 - x(Math.max(start, peak.y))}
+              height="206"
+              fill="#eaa945"
+              opacity=".09"
+            />
+          )}
+          {segments}
+          {lines.map(([k, l, color]) => (
+            <g key={k}>
+              {[0, 1].map((proj) => (
+                <polyline
+                  key={proj}
+                  points={rows
+                    .filter((r) => (proj ? r.y >= 2025 : r.y <= 2025))
+                    .map((r) => x(r.y) + "," + y(r[k]))
+                    .join(" ")}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth="2.5"
+                  strokeDasharray={proj ? "6 4" : undefined}
+                  strokeLinejoin="round"
+                />
+              ))}
+              <circle
+                cx={x(active.y)}
+                cy={y(active[k])}
+                r="4"
+                fill={color}
+                stroke="white"
+              />
+            </g>
+          ))}
+          <path
+            d={"M" + x(active.y) + " 54V260"}
+            stroke="#788b97"
+            strokeDasharray="2 4"
+          />
+          {marks.map((m, i) => (
+            <g key={i}>
+              <path
+                d={
+                  "M" +
+                  m.cx +
+                  " " +
+                  (21 + m.lane * 22 - extra) +
+                  " L" +
+                  x(m.at) +
+                  " 51V" +
+                  (m.cut ? y(m.value) : 260)
+                }
+                fill="none"
+                stroke={m.color}
+                strokeDasharray={m.cut ? "3 3" : "5 3"}
+                opacity=".8"
+              />
+              <rect
+                x={m.cx - 46}
+                y={2 + m.lane * 22 - extra}
+                width="92"
+                height="19"
+                rx="5"
+                fill={m.color}
+              />
+              <text
+                x={m.cx}
+                y={15.5 + m.lane * 22 - extra}
+                textAnchor="middle"
+                fontSize="11"
+                fill="white"
+              >
+                {m.caption} {m.year}
+              </text>
+              <circle
+                cx={x(m.at)}
+                cy={y(m.value)}
+                r="4.5"
+                fill={m.color}
+                stroke="white"
+              />
+            </g>
+          ))}
+          {rows.map((r, i) => (
+            <g key={r.y}>
+              {(i === 0 || r.y === end || (r.y % 5 === 0 && end - r.y > 1)) && (
+                <text x={x(r.y)} y="282" textAnchor="middle">
+                  {r.y}
+                </text>
+              )}
+              <rect
+                x={x(r.y) - 450 / (end - start)}
+                width={900 / (end - start)}
+                y="46"
+                height="237"
+                fill="transparent"
+                onMouseEnter={() => hover(r.y)}
+                onClick={() => pick(r.y)}
+              />
+            </g>
+          ))}
+        </svg>
+      </div>
+      <div className="chartnote">
+        <div>
+          ━━ Historis s.d. 2025　┄┄ 2026 parsial dan proyeksi 2027–2036　
+          <span className="pos">■ Positif</span>　
+          <span className="neg">■ Negatif</span>
+          {!cash && peak.y < end && (
+            <span style={{ color: gold }}>　■ Setelah puncak</span>
+          )}
+        </div>
+        {cash ? (
+          <p>
+            Balik modal memakai akumulasi kas proyek setelah diskonto. BEP laba
+            ekuivalen ditampilkan pada grafik umur ekonomis.
+          </p>
+        ) : (
+          <>
+            <p>
+              BEP 1 menandai peralihan awal menuju laba. BEP 2 menandai
+              peralihan pertama menuju rugi setelah puncak global. Perpotongan
+              lain diberi label naik atau turun. Laba ekuivalen sebelum pajak
+              sama untuk kedua skenario. Titik diestimasi secara linear dan
+              label memakai tahun pengamatan berikutnya.
+            </p>
+            <b>
+              {peak.profit < 0
+                ? "Laba ekuivalen selalu negatif. Puncak adalah kerugian terkecil. "
+                : ""}
+              {peak.y === 2036
+                ? "Puncak di batas studi. Umur optimal masih perlu diuji."
+                : "Puncak model pada usia " +
+                  (peak.y - 1996) +
+                  " tahun sejak 1996."}
+            </b>
+          </>
+        )}
+        {cuts.length > 0 && (
+          <div className="cuts">
+            Titik nol{" "}
+            {cuts.map((c) => (
+              <button
+                className="mini"
+                key={c.at}
+                onClick={() => {
+                  setZoom(false);
+                  pick(c.year);
+                }}
+              >
+                {c.touch ? "•" : c.up ? "↑" : "↓"}{" "}
+                {Number.isInteger(c.at) ? c.at : c.from + "–" + c.to}
+              </button>
+            ))}
+          </div>
+        )}
+        {zoom && year < start && (
+          <p>
+            Tahun pilihan {year} di luar tampilan. Grafik menampilkan nilai
+            akhir.
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+export default function Insights({ s, data, year, pick, mode }) {
+  const [tab, select] = useState(0);
+  const props = { s, data, year, pick, reval: mode === "Skema 2", tab };
+  return (
+    <section className="panel insights">
+      <div className="chartTabs">
+        {labels.map((l, j) => (
+          <button key={j} aria-pressed={tab === j} onClick={() => select(j)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {tab === 4 ? <Sensitivity {...props} /> : <Timeline {...props} />}
+    </section>
+  );
+}

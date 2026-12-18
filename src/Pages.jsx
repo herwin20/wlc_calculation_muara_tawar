@@ -1,8 +1,8 @@
-import { Cards, Table, Graph, InfoIcon, fmt, money, pct } from "./Shared";
+import Insights from "./Insight";
+import { Cards, Table, Graph, fmt, money, pct } from "./Shared";
 import { paramLabels } from "./labels";
 import assess from "../ui/review";
 import Spln from "./Spln";
-
 export default function Pages({
   data,
   all,
@@ -40,23 +40,14 @@ export default function Pages({
     ["NPV ekuitas", money(s.equityPV), "Rp miliar · IRR " + pct(s.irrEq)],
     ["Puncak laba ekuivalen", p.y, "Rp " + money(p.profit) + " miliar / tahun"],
   ];
-
   if (page === 0)
     return (
       <>
         <Cards items={summary} />
-        <Graph
-          {...chart}
-          series={[
-            ["revEAC", "Pendapatan"],
-            ["costEAC", "Biaya"],
-            ["profit", "Laba"],
-          ]}
-          title="Biaya dan pendapatan tahunan ekuivalen"
-        />
+        <Insights {...{ data, s, year, pick, mode }} />
         <Table
           title="Kinerja lima unit"
-          sub="Klik baris untuk memilih unit · Rp miliar"
+          sub="Pilih unit · Rp miliar"
           heads="Unit|NPV proyek|IRR proyek|NPV ekuitas|IRR ekuitas|Tahun puncak|Laba puncak"
           rows={all.map((x) => [
             x.unit,
@@ -70,13 +61,9 @@ export default function Pages({
           selected={unit}
           onPick={change}
         />
-        <p className="help">
-          <InfoIcon />
-          <span>{warnings}</span>
-        </p>
+        <p className="help">{warnings}</p>
       </>
     );
-
   if (page === 1)
     return (
       <>
@@ -92,19 +79,11 @@ export default function Pages({
             ["Laba bersih", money(r.eat), "Rp miliar"],
           ]}
         />
-        {row(year)[26] && (
-          <p className="help">
-            <InfoIcon />
-            <span>
-              <b>Catatan {year}:</b> {row(year)[26]}
-            </span>
-          </p>
-        )}
+        <p className="help">{row(year)[26]}</p>
         <Table
           title="Data operasi dan biaya"
           sub="Klik baris untuk mengedit · Rp miliar"
           heads="Tahun|OH|NCF %|EAF %|Netto MWh|CAPEX|Pendapatan|Beban|EBITDA"
-          colTypes={{ 1: "center" }}
           selected={year}
           onPick={(y) => {
             pick(y);
@@ -112,7 +91,7 @@ export default function Pages({
           }}
           rows={s.rows.map((x) => [
             x.y,
-            row(x.y)[2] || "—",
+            row(x.y)[2],
             fmt(x.ncf),
             fmt(x.eaf),
             fmt(x.net, 0),
@@ -122,13 +101,9 @@ export default function Pages({
             money(x.ebitda),
           ])}
         />
-        <p className="help">
-          <InfoIcon />
-          <span>{warnings}</span>
-        </p>
+        <p className="help">{warnings}</p>
       </>
     );
-
   if (page === 2)
     return (
       <>
@@ -162,7 +137,6 @@ export default function Pages({
         />
       </>
     );
-
   if (page === 3)
     return (
       <>
@@ -194,7 +168,6 @@ export default function Pages({
         />
       </>
     );
-
   if (page === 4)
     return (
       <div className="twocol">
@@ -213,7 +186,6 @@ export default function Pages({
         ))}
       </div>
     );
-
   if (page === 5) {
     const v = assess(s, all),
       other = assess(s === a ? b : a, [a, b]),
@@ -238,27 +210,14 @@ export default function Pages({
               <h2>
                 {unit} · {mode}
               </h2>
-              <span
-                className={
-                  "tag " +
-                  (v.pass
-                    ? ""
-                    : v.status === "IRR belum tersedia"
-                      ? "pending"
-                      : "review")
-                }
-              >
+              <span className={"tag " + (v.pass ? "" : "review")}>
                 {v.status}
               </span>
             </div>
-            <div className="report-metrics">
-              <span className="report-pill">
-                Peringkat NPV: <b>{v.npvRank} / 5</b>
-              </span>
-              <span className="report-pill">
-                Peringkat IRR: <b>{v.irrRank ?? "—"}</b>
-              </span>
-            </div>
+            <p>
+              Peringkat NPV {v.npvRank} dari 5 · Peringkat IRR{" "}
+              {v.irrRank ?? "—"}
+            </p>
             <p>
               {v.margin == null
                 ? "IRR belum ditemukan."
@@ -280,9 +239,7 @@ export default function Pages({
             </p>
           </article>
           <article className="panel pad">
-            <div className="between">
-              <h2>Rekomendasi untuk {unit}</h2>
-            </div>
+            <h2>Rekomendasi untuk {unit}</h2>
             <ol>
               {v.actions.map((t) => (
                 <li key={t}>{t}</li>
@@ -300,7 +257,6 @@ export default function Pages({
           title="Kelayakan lima GT"
           sub="Kriteria internal menggunakan NPV positif dan IRR di atas WACC. Lihat tab SPLN untuk pembanding FS."
           heads="Unit|NPV (Rp miliar)|IRR|WACC|Puncak laba|Kesimpulan"
-          colTypes={{ 5: "status" }}
           selected={unit}
           onPick={change}
           rows={all
@@ -317,9 +273,8 @@ export default function Pages({
         />
         <Table
           title="CAPEX terbesar"
-          sub="Rp miliar · Klik baris untuk menyorot tahun"
+          sub="Rp miliar"
           heads="Tahun|CAPEX|FCF proyek|EAF %|Catatan"
-          colTypes={{ 4: "wrap" }}
           selected={year}
           onPick={pick}
           rows={v.biggest.map((x) => [
@@ -327,42 +282,36 @@ export default function Pages({
             money(x.capex),
             money(x.fcf),
             fmt(x.eaf),
-            row(x.y)[26] || "—",
+            row(x.y)[26],
           ])}
         />
       </>
     );
   }
-
   if (page === 6) return <Spln key={unit} {...{ data, s, year, mode }} />;
-
   return (
-    <div className="guide-grid">
-      <article className="panel pad">
-        <h2>Data dan perhitungan</h2>
-        <p>
-          Pilih unit dan tahun lalu klik Edit. Nominal tahunan dalam Rp juta,
-          persentase diisi 25 untuk 25%. Nol berbeda dari kosong. Parameter
-          berlaku sepanjang periode. Kedua skenario berbagi data tahunan. Skema
-          2 memakai nilai buku dan penyusutan aktual jika tersedia. Non Reval
-          memakai garis lurus.
-        </p>
-        <p>
-          Data dasar WLC rev2.6 memakai investasi awal 1996 dan alokasi historis
-          per GT. Operasi 2026 sampai November, biaya common memakai prognosa.
-          Proyeksi RJPU sampai 2032 dilanjutkan dengan rata-rata lima tahun bila
-          NCF dan EAF kosong.
-        </p>
-      </article>
-      <article className="panel pad">
-        <h2>Penyimpanan</h2>
-        <p>
-          Data lokal dan Google Sheets terpisah. Muat ulang setelah perubahan di
-          luar aplikasi. CSV berisi hasil unit dan skenario aktif. Acuan FS
-          hanya disimpan di browser. Konfirmasi umur per tahun perlu ditinjau
-          kembali jika asumsi berubah.
-        </p>
-      </article>
-    </div>
+    <article className="panel pad">
+      <h2>Data dan perhitungan</h2>
+      <p>
+        Pilih unit dan tahun lalu klik Edit. Nominal tahunan dalam Rp juta,
+        persentase diisi 25 untuk 25%. Nol berbeda dari kosong. Parameter
+        berlaku sepanjang periode. Kedua skenario berbagi data tahunan. Skema 2
+        memakai nilai buku dan penyusutan aktual jika tersedia. Non Reval
+        memakai garis lurus.
+      </p>
+      <p>
+        Data dasar WLC rev2.6 memakai investasi awal 1996 dan alokasi historis
+        per GT. Operasi 2026 sampai November, biaya common memakai prognosa.
+        Proyeksi RJPU sampai 2032 dilanjutkan dengan rata-rata lima tahun bila
+        NCF dan EAF kosong.
+      </p>
+      <h2>Penyimpanan</h2>
+      <p>
+        Data lokal dan Google Sheets terpisah. Muat ulang setelah perubahan di
+        luar aplikasi. CSV berisi hasil unit dan skenario aktif. Acuan FS hanya
+        disimpan di browser. Konfirmasi umur per tahun perlu ditinjau kembali
+        jika asumsi berubah.
+      </p>
+    </article>
   );
 }

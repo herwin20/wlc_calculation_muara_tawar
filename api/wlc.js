@@ -11,7 +11,7 @@ const assets = new Map([
 const digest = (value) => createHash("sha256").update(value).digest();
 let writing = false;
 
-// The dashboard bundle contains seed data. Protect it along with the API.
+// Public dashboard. Authenticate both editor access and every write.
 module.exports = async function handler(req, res) {
   const h = req.headers;
   res.setHeader("Cache-Control", "private, no-store");
@@ -24,17 +24,6 @@ module.exports = async function handler(req, res) {
     res.end(type === "application/json" ? JSON.stringify(payload) : payload);
   };
   const fail = (status, error) => send(status, { error });
-  const password = process.env.WLC_PASSWORD;
-  if (!password || password.trim().length < 16)
-    return fail(503, "Atur WLC_PASSWORD minimal 16 karakter di Vercel.");
-  const expected = "Basic " + Buffer.from("wlc:" + password).toString("base64");
-  if (!timingSafeEqual(digest(h.authorization || ""), digest(expected))) {
-    res.setHeader(
-      "WWW-Authenticate",
-      'Basic realm="WLC Muara Tawar", charset="UTF-8"',
-    );
-    return fail(401, "Silakan masuk.");
-  }
   const route =
     req.query?.route ??
     new URL(req.url, "https://localhost").searchParams.get("route");
@@ -77,6 +66,21 @@ module.exports = async function handler(req, res) {
       return fail(413, "Input terlalu besar.");
   } catch {
     return fail(400, "JSON tidak valid.");
+  }
+  if (route === "save") {
+    const password = process.env.WLC_PASSWORD;
+    if (!password || password.trim().length < 16)
+      return fail(
+        503,
+        "Edit terkunci. Periksa WLC_PASSWORD di Vercel (minimal 16 karakter).",
+      );
+    if (
+      typeof body.password !== "string" ||
+      !timingSafeEqual(digest(body.password), digest(password))
+    )
+      return fail(401, "Password salah. Silakan coba lagi.");
+    if (body.action === "verify") return send(200, { verified: true });
+    body = { tab: body.tab, before: body.before, after: body.after };
   }
   if (writing) return fail(409, "Tunggu proses simpan selesai.");
   const save = route === "save";

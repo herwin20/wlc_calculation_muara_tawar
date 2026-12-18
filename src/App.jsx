@@ -23,7 +23,116 @@ const icons = [
 ];
 const key = "WLC_MT_26_local",
   modes = ["Non Reval", "Skema 2"];
+const remote =
+  location.protocol !== "file:" &&
+  !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+
+function PasswordBox({ challenge, finish }) {
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  const saving = challenge.action !== "verify";
+  useEffect(() => {
+    document.getElementById("wlc-auth").showModal();
+  }, []);
+  async function confirm(e) {
+    e.preventDefault();
+    if (pending) return;
+    const input = e.currentTarget.elements.password;
+    const password = input.value;
+    input.value = "";
+    setPending(true);
+    setMessage("");
+    try {
+      const result = await window.sheets.save({ ...challenge, password });
+      if (result?.error || !(saving ? result?.data : result?.verified)) {
+        setMessage(result?.error || "Permintaan gagal. Coba lagi.");
+        return;
+      }
+      finish(result);
+    } catch {
+      setMessage("Koneksi gagal. Coba lagi.");
+    } finally {
+      setPending(false);
+      requestAnimationFrame(() => input.focus());
+    }
+  }
+  return (
+    <dialog
+      id="wlc-auth"
+      aria-labelledby="wlc-title"
+      style={{
+        position: "fixed",
+        inset: 0,
+        margin: "auto",
+        width: "min(390px,92vw)",
+        height: "fit-content",
+        padding: 24,
+        borderRadius: 16,
+        color: "#10334f",
+        boxShadow: "0 15px 55px #001a3640",
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!pending) finish(null);
+      }}
+    >
+      <form
+        onSubmit={confirm}
+        style={{ display: "grid", height: "auto", gap: 15 }}
+      >
+        <h2 id="wlc-title" style={{ fontSize: 20, margin: 0 }}>
+          {saving ? "Simpan perubahan" : "Buka editor"}
+        </h2>
+        <label style={{ display: "grid", gap: 8 }}>
+          Password WLC
+          <input
+            type="password"
+            name="password"
+            required
+            autoFocus
+            autoComplete="off"
+            disabled={pending}
+            style={{
+              width: "100%",
+              padding: 10,
+              fontSize: 16,
+              border: "1px solid #94aabb",
+              borderRadius: 7,
+            }}
+          />
+        </label>
+        {message && (
+          <div role="alert" style={{ color: "#ae283b" }}>
+            {message}
+          </div>
+        )}
+        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+          <button type="button" disabled={pending} onClick={() => finish(null)}>
+            Batal
+          </button>
+          <button type="submit" className="primary" disabled={pending}>
+            {pending ? "Memproses…" : saving ? "Simpan" : "Lanjut"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
 function App() {
+  const [challenge, setChallenge] = useState(null);
+  function authorize(payload) {
+    return new Promise((resolve) => setChallenge({ payload, resolve }));
+  }
+  async function startEdit() {
+    if (busy || challenge) return;
+    if (remote && !connected) {
+      note("Edit terkunci. Muat ulang setelah Google Sheets tersambung.");
+      return;
+    }
+    if (!remote || (await authorize({ action: "verify" }))?.verified)
+      edit(true);
+  }
   const [data, setData] = useState(seed),
     [page, go] = useState(0),
     [unit, change] = useState("GT11"),
@@ -73,7 +182,11 @@ function App() {
     lock(true);
     try {
       if (connected) {
-        const res = await window.sheets.save({ tab, before, after });
+        const payload = { tab, before, after };
+        const res = remote
+          ? await authorize(payload)
+          : await window.sheets.save(payload);
+        if (!res) return;
         if (res.error) throw Error(res.error);
         setData(validate(res.data, seed));
       } else {
@@ -173,7 +286,7 @@ function App() {
               id="edit"
               className="primary"
               disabled={busy}
-              onClick={() => edit(true)}
+              onClick={startEdit}
             >
               Edit {par ? "parameter" : year}
             </button>
@@ -220,7 +333,7 @@ function App() {
         {notice && <div id="notice">{notice}</div>}
         <Pages
           {...{ data, all, pairs, s, page, year, pick, change, mode }}
-          edit={() => !busy && edit(true)}
+          edit={startEdit}
         />
       </main>
       {editing && (
@@ -229,6 +342,15 @@ function App() {
           values={pairs[units.indexOf(unit)][1].rows[year - 1997]}
           onSave={save}
           close={() => edit(false)}
+        />
+      )}
+      {challenge && (
+        <PasswordBox
+          challenge={challenge.payload}
+          finish={(result) => {
+            setChallenge(null);
+            challenge.resolve(result);
+          }}
         />
       )}
       {toast && <div id="toast">{toast}</div>}

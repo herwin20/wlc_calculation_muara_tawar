@@ -2,3 +2,7 @@ node_modules/
 credentials/*.json
 config.json
 *.log
+
+.env
+.env.*
+credentials/

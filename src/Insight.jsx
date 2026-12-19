@@ -1,11 +1,11 @@
 import { useState, useMemo } from "react";
 import { fmt, money } from "./Shared";
 import { events, simulate } from "./analysis.cjs";
-const teal = "#007968",
-  red = "#bd4934",
-  blue = "#3158ba",
-  purple = "#7954ae",
-  gold = "#a26709";
+const teal = "var(--chart-revenue)",
+  red = "var(--chart-cost)",
+  blue = "var(--chart-profit)",
+  purple = "var(--chart-reference)",
+  gold = "var(--chart-after)";
 const labels = [
   "Gabungan",
   "Pendapatan vs biaya",
@@ -336,14 +336,14 @@ function Timeline({ s, year, pick, tab }) {
           aria-label={labels[tab] + " " + s.unit}
           viewBox={"0 " + -extra + " 1020 " + (297 + extra)}
           fontSize="12"
-          fill="#59717d"
+          fill="var(--muted)"
           onMouseLeave={() => hover(null)}
         >
           {ticks.map((t) => (
             <g key={t}>
               <path
                 d={"M85 " + y(t * 1000) + "H985"}
-                stroke={Math.abs(t) < 1e-8 ? "#718b99" : "#e2eaef"}
+                stroke={Math.abs(t) < 1e-8 ? "var(--plot-axis)" : "var(--plot-grid)"}
               />
               <text x="72" textAnchor="end" y={y(t * 1000) + 4}>
                 {fmt(t, tick < 1 ? 3 : tick % 1 ? 1 : 0)}
@@ -356,7 +356,7 @@ function Timeline({ s, year, pick, tab }) {
               y="54"
               width={985 - x(Math.max(start, peak.y))}
               height="206"
-              fill="#eaa945"
+              fill={gold}
               opacity=".09"
             />
           )}
@@ -382,13 +382,13 @@ function Timeline({ s, year, pick, tab }) {
                 cy={y(active[k])}
                 r="4"
                 fill={color}
-                stroke="white"
+                stroke="var(--surface)"
               />
             </g>
           ))}
           <path
             d={"M" + x(active.y) + " 54V260"}
-            stroke="#788b97"
+            stroke="var(--plot-axis)"
             strokeDasharray="2 4"
           />
           {marks.map((m, i) => (
@@ -431,7 +431,7 @@ function Timeline({ s, year, pick, tab }) {
                 cy={y(m.value)}
                 r="4.5"
                 fill={m.color}
-                stroke="white"
+                stroke="var(--surface)"
               />
             </g>
           ))}
@@ -448,7 +448,17 @@ function Timeline({ s, year, pick, tab }) {
                 y="46"
                 height="237"
                 fill="transparent"
+                role="button"
+                tabIndex={0}
+                aria-label={`Pilih tahun ${r.y}`}
                 onMouseEnter={() => hover(r.y)}
+                onFocus={() => hover(r.y)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    pick(r.y);
+                  }
+                }}
                 onClick={() => pick(r.y)}
               />
             </g>

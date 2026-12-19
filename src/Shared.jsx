@@ -161,7 +161,7 @@ export function Graph({ rows, series, title, year, pick }) {
     span = hi - lo || 1;
   const x = (i) => 80 + i * 22.8,
     y = (v) => 18 + (185 * (hi - v)) / span,
-    colors = ["#007b72", "#d47a22", "#345fb8"];
+    colors = ["var(--chart-revenue)", "var(--chart-cost)", "var(--chart-profit)"];
   const hasZero = lo < 0 && hi > 0;
 
   return (
@@ -179,7 +179,7 @@ export function Graph({ rows, series, title, year, pick }) {
       <div className="plot">
         <svg
           viewBox="0 0 990 240"
-          fill="#5e7483"
+          fill="var(--muted)"
           fontSize="11.5"
           onMouseLeave={() => set(null)}
         >
@@ -187,7 +187,7 @@ export function Graph({ rows, series, title, year, pick }) {
             let v = hi - (i * span) / 4;
             return (
               <g key={i}>
-                <path d={"M80 " + y(v) + "H970"} stroke="#e7eef1" />
+                <path d={"M80 " + y(v) + "H970"} stroke="var(--plot-grid)" />
                 <text x="70" y={y(v) + 4} textAnchor="end">
                   {fmt(v, 1)}
                 </text>
@@ -197,14 +197,14 @@ export function Graph({ rows, series, title, year, pick }) {
           {hasZero && (
             <path
               d={"M80 " + y(0) + "H970"}
-              stroke="#9cb2bc"
+              stroke="var(--plot-axis)"
               strokeWidth="1.2"
               strokeDasharray="3 3"
             />
           )}
           <path
             d={"M" + x(idx) + " 12V209"}
-            stroke="#6e8692"
+            stroke="var(--plot-axis)"
             strokeWidth="1.2"
             strokeDasharray="4 4"
           />
@@ -234,7 +234,7 @@ export function Graph({ rows, series, title, year, pick }) {
                 cy={y(rows[idx][k] / 1000)}
                 r="4.2"
                 fill={colors[j]}
-                stroke="#ffffff"
+                stroke="var(--surface)"
                 strokeWidth="1.6"
               />
             </g>
@@ -251,7 +251,17 @@ export function Graph({ rows, series, title, year, pick }) {
                 width="22.8"
                 height="218"
                 fill="transparent"
+                role="button"
+                tabIndex={0}
+                aria-label={`Pilih tahun ${r.y}`}
                 onMouseEnter={() => set(i)}
+                onFocus={() => set(i)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    pick(r.y);
+                  }
+                }}
                 onClick={() => pick(r.y)}
               />
             </g>

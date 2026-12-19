@@ -24,7 +24,12 @@ export default function Editor({ before, par, values, onSave, close, busy }) {
     );
 
   useEffect(() => {
+    const previousFocus = document.activeElement;
     ref.current.showModal();
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected)
+        previousFocus.focus();
+    };
   }, []);
 
   async function submit(e) {
@@ -51,6 +56,13 @@ export default function Editor({ before, par, values, onSave, close, busy }) {
       ref={ref}
       onClick={(e) => {
         if (e.target === ref.current && !busy) close();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!busy) close();
+        }
       }}
       onCancel={(e) => {
         e.preventDefault();

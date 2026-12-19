@@ -1,5 +1,5 @@
 import "@fontsource-variable/plus-jakarta-sans/wght.css";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { run, validate, units } from "../ui/model";
 import seed from "../data/seed.json";
@@ -60,31 +60,18 @@ function PasswordBox({ challenge, finish }) {
   return (
     <dialog
       id="wlc-auth"
+      className="auth-dialog"
       aria-labelledby="wlc-title"
-      style={{
-        position: "fixed",
-        inset: 0,
-        margin: "auto",
-        width: "min(390px,92vw)",
-        height: "fit-content",
-        padding: 24,
-        borderRadius: 16,
-        color: "#10334f",
-        boxShadow: "0 15px 55px #001a3640",
-      }}
       onCancel={(e) => {
         e.preventDefault();
         if (!pending) finish(null);
       }}
     >
-      <form
-        onSubmit={confirm}
-        style={{ display: "grid", height: "auto", gap: 15 }}
-      >
-        <h2 id="wlc-title" style={{ fontSize: 20, margin: 0 }}>
+      <form onSubmit={confirm} className="auth-form">
+        <h2 id="wlc-title">
           {saving ? "Simpan perubahan" : "Buka editor"}
         </h2>
-        <label style={{ display: "grid", gap: 8 }}>
+        <label className="auth-field">
           Password WLC
           <input
             type="password"
@@ -93,21 +80,14 @@ function PasswordBox({ challenge, finish }) {
             autoFocus
             autoComplete="off"
             disabled={pending}
-            style={{
-              width: "100%",
-              padding: 10,
-              fontSize: 16,
-              border: "1px solid #94aabb",
-              borderRadius: 7,
-            }}
           />
         </label>
         {message && (
-          <div role="alert" style={{ color: "#ae283b" }}>
+          <div className="auth-error" role="alert">
             {message}
           </div>
         )}
-        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+        <div className="auth-actions">
           <button type="button" disabled={pending} onClick={() => finish(null)}>
             Batal
           </button>
@@ -122,6 +102,17 @@ function PasswordBox({ challenge, finish }) {
 
 function App() {
   const [challenge, setChallenge] = useState(null);
+  const [compact, setCompact] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [mobile, setMobile] = useState(() =>
+    window.matchMedia("(max-width: 960px)").matches,
+  );
+  const [theme, setTheme] = useState(() =>
+    document.documentElement.classList.contains("dark") ? "dark" : "light",
+  );
+  const menuButton = useRef(null);
+  const sidebar = useRef(null);
+  const restoreFocus = useRef(false);
   function authorize(payload) {
     return new Promise((resolve) => setChallenge({ payload, resolve }));
   }
@@ -144,6 +135,77 @@ function App() {
     [editing, edit] = useState(false),
     [notice, note] = useState(""),
     [toast, tell] = useState("");
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 960px)");
+    const update = (event) => {
+      setMobile(event.matches);
+      if (!event.matches) setDrawerOpen(false);
+    };
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (!drawerOpen) {
+      if (restoreFocus.current) {
+        restoreFocus.current = false;
+        menuButton.current?.focus();
+      }
+      return;
+    }
+    restoreFocus.current = true;
+    const panel = sidebar.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusable = () =>
+      [...panel.querySelectorAll("button:not(:disabled)")].filter(
+        (button) => button.getClientRects().length,
+      );
+    (panel.querySelector(".drawer-close") || panel.querySelector("nav button"))
+      ?.focus();
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDrawerOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const buttons = focusable();
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [drawerOpen]);
+  function closeDrawer() {
+    setDrawerOpen(false);
+  }
+  function toggleNavigation() {
+    if (mobile) setDrawerOpen((open) => !open);
+    else setCompact((collapsed) => !collapsed);
+  }
+  function selectPage(index) {
+    go(index);
+    window.scrollTo(0, 0);
+    if (mobile) closeDrawer();
+  }
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.classList.toggle("dark", next === "dark");
+    try {
+      localStorage.setItem("hersa.theme", next);
+    } catch {}
+    setTheme(next);
+  }
   const pairs = useMemo(
     () => units.map((u) => [run(data, u), run(data, u, true)]),
     [data],
@@ -225,28 +287,55 @@ function App() {
     setTimeout(() => URL.revokeObjectURL(a.href), 500);
   }
   return (
-    <>
-      <aside>
+    <div
+      className={`app-shell${compact ? " is-compact" : ""}${drawerOpen ? " drawer-open" : ""}`}
+    >
+      <aside
+        ref={sidebar}
+        id="primary-navigation"
+        className="sidebar"
+        aria-label="Navigasi utama"
+        role={drawerOpen ? "dialog" : undefined}
+        aria-modal={drawerOpen ? "true" : undefined}
+      >
         <div className="brand">
           <svg width="36" height="36" viewBox="0 0 40 40">
             <circle cx="20" cy="20" r="19" fill="#5ee1cf" />
             <path fill="#102e39" d="M23 3 8 23h10l-2 14 16-21H21Z" />
           </svg>
-          <div>
+          <div className="brand-copy">
             WLC<span>Muara Tawar</span>
           </div>
+          <button
+            type="button"
+            className="drawer-close"
+            aria-label="Tutup navigasi"
+            onClick={closeDrawer}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              fill="none"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
         </div>
         <div className="sidebar-label">Analisis pembangkit</div>
-        <nav>
+        <nav aria-label="Halaman">
           {titles.map((name, i) => (
             <button
               key={name}
               data-page={i}
               className={page === i ? "active" : ""}
-              onClick={() => {
-                go(i);
-                window.scrollTo(0, 0);
-              }}
+              aria-current={page === i ? "page" : undefined}
+              title={compact ? name : undefined}
+              onClick={() => selectPage(i)}
             >
               <svg
                 width="18"
@@ -266,14 +355,109 @@ function App() {
           <div id="status" className={connected ? "ok" : ""}>
             {busy ? "Memproses…" : connected ? "Google Sheets" : "Mode lokal"}
           </div>
-          <button disabled={busy} onClick={load}>
+          <button
+            className="reload-button"
+            aria-label="Muat ulang data"
+            title={compact ? "Muat ulang data" : undefined}
+            disabled={busy}
+            onClick={load}
+          >
             ↻ Muat ulang
           </button>
           <div className="version">UP Muara Tawar · v1.4</div>
         </div>
       </aside>
-      <main>
-        <header>
+      {drawerOpen && (
+        <button
+          type="button"
+          className="drawer-backdrop"
+          aria-label="Tutup navigasi"
+          tabIndex={-1}
+          onClick={closeDrawer}
+        />
+      )}
+      <div className="shell-main" inert={drawerOpen}>
+        <div className="topbar">
+          <button
+            ref={menuButton}
+            className="menu-toggle"
+            type="button"
+            aria-label={
+              mobile
+                ? "Buka navigasi"
+                : compact
+                  ? "Perluas sidebar"
+                  : "Ciutkan sidebar"
+            }
+            aria-controls="primary-navigation"
+            aria-expanded={mobile ? drawerOpen : !compact}
+            title={
+              mobile
+                ? "Navigasi"
+                : compact
+                  ? "Perluas sidebar"
+                  : "Ciutkan sidebar"
+            }
+            onClick={toggleNavigation}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              fill="none"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <div className="breadcrumb">
+            <span>WLC · Muara Tawar</span>
+            <span aria-hidden="true">/</span>
+            <b>{titles[page]}</b>
+          </div>
+          <button
+            type="button"
+            className="theme-toggle"
+            aria-label={theme === "dark" ? "Mode terang" : "Mode gelap"}
+            title={theme === "dark" ? "Mode terang" : "Mode gelap"}
+            onClick={toggleTheme}
+          >
+            {theme === "dark" ? (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                fill="none"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+              </svg>
+            ) : (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                fill="none"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z" />
+              </svg>
+            )}
+            <span>{theme === "dark" ? "Mode terang" : "Mode gelap"}</span>
+          </button>
+        </div>
+        <main className="content">
+        <header className="page-header">
           <div>
             <div className="eyebrow">
               {page === 6
@@ -344,7 +528,8 @@ function App() {
             edit={startEdit}
           />
         </div>
-      </main>
+        </main>
+      </div>
       {editing && (
         <Editor
           {...{ before, par, busy }}
@@ -363,7 +548,7 @@ function App() {
         />
       )}
       {toast && <div id="toast">{toast}</div>}
-    </>
+    </div>
   );
 }
 createRoot(document.getElementById("root")).render(<App />);

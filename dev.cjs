@@ -5,6 +5,7 @@ const sheets = require("./sheets.cjs");
 const files = new Set([
   "/index.html",
   "/bundle.js",
+  "/theme.js",
   "/bundle.css",
   "/style.css",
   "/fonts/plus-jakarta-sans-cyrillic-ext-wght-normal.woff2",

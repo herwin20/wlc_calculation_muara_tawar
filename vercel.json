@@ -1,23 +1,39 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "npm run build && mkdir -p .wlc-output && echo WLC > .wlc-output/status.txt",
+  "buildCommand": "npm run build",
   "outputDirectory": ".wlc-output",
   "functions": {
     "api/wlc.js": {
-      "includeFiles": "{ui/index.html,ui/style.css,ui/bundle.js,ui/bundle.css,ui/theme.js,ui/model.js,data/seed.json,sheets.cjs}",
+      "includeFiles": "{ui/index.html,ui/style.css,ui/bundle.js,ui/model.js,data/seed.json,sheets.cjs}",
       "excludeFiles": "{credentials/**,config.json,.env*}",
       "maxDuration": 90
     }
   },
   "rewrites": [
-    { "source": "/", "destination": "/api/wlc?route=index.html" },
-    { "source": "/index.html", "destination": "/api/wlc?route=index.html" },
-    { "source": "/bundle.js", "destination": "/api/wlc?route=bundle.js" },
-    { "source": "/bundle.css", "destination": "/api/wlc?route=bundle.css" },
-    { "source": "/theme.js", "destination": "/api/wlc?route=theme.js" },
-    { "source": "/style.css", "destination": "/api/wlc?route=style.css" },
-    { "source": "/api/load", "destination": "/api/wlc?route=load" },
-    { "source": "/api/save", "destination": "/api/wlc?route=save" }
+    {
+      "source": "/",
+      "destination": "/api/wlc?route=index.html"
+    },
+    {
+      "source": "/index.html",
+      "destination": "/api/wlc?route=index.html"
+    },
+    {
+      "source": "/bundle.js",
+      "destination": "/api/wlc?route=bundle.js"
+    },
+    {
+      "source": "/style.css",
+      "destination": "/api/wlc?route=style.css"
+    },
+    {
+      "source": "/api/load",
+      "destination": "/api/wlc?route=load"
+    },
+    {
+      "source": "/api/save",
+      "destination": "/api/wlc?route=save"
+    }
   ]
 }

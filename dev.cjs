@@ -5,14 +5,23 @@ const sheets = require("./sheets.cjs");
 const files = new Set([
   "/index.html",
   "/bundle.js",
+  "/bundle.css",
   "/style.css",
+  "/fonts/plus-jakarta-sans-cyrillic-ext-wght-normal.woff2",
+  "/fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2",
+  "/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2",
   "/fonts/plus-jakarta-sans-latin-wght-normal.woff2",
   "/fonts/LICENSE.txt",
 ]);
 function createServer(service = sheets) {
   let busy = false;
   return http.createServer(async (req, res) => {
-    const host = "127.0.0.1:" + req.socket.localPort;
+    const port = req.socket.localPort;
+    const host = req.headers.host;
+    const allowedHosts = new Set([
+      "127.0.0.1:" + port,
+      "localhost:" + port,
+    ]);
     const origin = "http://" + host;
     const send = (code, body, type = "application/json") => {
       res.writeHead(code, {
@@ -28,7 +37,7 @@ function createServer(service = sheets) {
     };
     const fail = (status, error) => send(status, { error });
     if (
-      req.headers.host !== host ||
+      !allowedHosts.has(host) ||
       (req.headers.origin && req.headers.origin !== origin)
     )
       return fail(403, "Akses ditolak.");

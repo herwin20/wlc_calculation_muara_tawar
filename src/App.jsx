@@ -1,3 +1,4 @@
+import "@fontsource-variable/plus-jakarta-sans/wght.css";
 import { useState, useMemo, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { run, validate, units } from "../ui/model";

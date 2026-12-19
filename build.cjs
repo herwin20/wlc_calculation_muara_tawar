@@ -9,21 +9,12 @@ require("esbuild").buildSync({
   minify: true,
   define: { "process.env.NODE_ENV": '"production"' },
   legalComments: "inline",
+  loader: { ".woff2": "file" },
+  assetNames: "fonts/[name]",
 });
 
 const fontDir = path.join(__dirname, "ui", "fonts");
 fs.mkdirSync(fontDir, { recursive: true });
-fs.copyFileSync(
-  path.join(
-    __dirname,
-    "node_modules",
-    "@fontsource-variable",
-    "plus-jakarta-sans",
-    "files",
-    "plus-jakarta-sans-latin-wght-normal.woff2",
-  ),
-  path.join(fontDir, "plus-jakarta-sans-latin-wght-normal.woff2"),
-);
 fs.copyFileSync(
   path.join(
     __dirname,

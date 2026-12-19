@@ -2,7 +2,13 @@ const http = require("node:http");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const sheets = require("./sheets.cjs");
-const files = new Set(["/index.html", "/bundle.js", "/style.css"]);
+const files = new Set([
+  "/index.html",
+  "/bundle.js",
+  "/style.css",
+  "/fonts/plus-jakarta-sans-latin-wght-normal.woff2",
+  "/fonts/LICENSE.txt",
+]);
 function createServer(service = sheets) {
   let busy = false;
   return http.createServer(async (req, res) => {
@@ -29,14 +35,19 @@ function createServer(service = sheets) {
     const url = req.url === "/" ? "/index.html" : req.url;
     if (req.method === "GET" && files.has(url)) {
       try {
+        const type = url.endsWith(".js")
+          ? "text/javascript"
+          : url.endsWith(".css")
+            ? "text/css"
+            : url.endsWith(".woff2")
+              ? "font/woff2"
+              : url.endsWith(".txt")
+                ? "text/plain"
+                : "text/html";
         return send(
           200,
           await readFile(path.join(__dirname, "ui", url.slice(1))),
-          url.endsWith(".js")
-            ? "text/javascript"
-            : url.endsWith(".css")
-              ? "text/css"
-              : "text/html",
+          type,
         );
       } catch {
         return fail(404, "Berkas tidak tersedia.");

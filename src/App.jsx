@@ -235,6 +235,7 @@ function App() {
             WLC<span>Muara Tawar</span>
           </div>
         </div>
+        <div className="sidebar-label">Analisis pembangkit</div>
         <nav>
           {titles.map((name, i) => (
             <button
@@ -279,6 +280,11 @@ function App() {
                 : "WHOLE LIFE COST   /   1997 – 2036"}
             </div>
             <h1>{titles[page]}</h1>
+            <p className="header-context">
+              {unit} <span aria-hidden="true">·</span> {year}{" "}
+              <span aria-hidden="true">·</span> {mode}{" "}
+              <span aria-hidden="true">·</span> Periode 1997–2036
+            </p>
           </div>
           <div className="actions">
             <button onClick={csv}>Ekspor CSV</button>
@@ -331,10 +337,12 @@ function App() {
           </div>
         </div>
         {notice && <div id="notice">{notice}</div>}
-        <Pages
-          {...{ data, all, pairs, s, page, year, pick, change, mode }}
-          edit={startEdit}
-        />
+        <div className="view-enter" key={page}>
+          <Pages
+            {...{ data, all, pairs, s, page, year, pick, change, mode }}
+            edit={startEdit}
+          />
+        </div>
       </main>
       {editing && (
         <Editor

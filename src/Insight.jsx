@@ -60,6 +60,9 @@ function Sensitivity({ data, s, year, reval }) {
           ))}
         </div>
       </div>
+      <p className="simulation-note">
+        Simulasi saja • Data asli tetap
+      </p>
       <div className="senrow small">
         <b>Input {year}</b>
         <span>Nilai uji</span>

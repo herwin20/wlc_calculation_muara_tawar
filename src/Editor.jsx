@@ -73,7 +73,13 @@ export default function Editor({ before, par, values, onSave, close, busy }) {
         <header>
           <div>
             <div className="eyebrow">
-              {par ? "Asumsi periode 1997–2036" : "Input data tahunan"}
+              {par
+                ? before[0] === "ST20"
+                  ? "Asumsi periode 2022–2061"
+                  : ["GT51", "ST58"].includes(before[0])
+                    ? "Asumsi periode 2012–2051"
+                    : "Asumsi periode 1997–2036"
+                : "Input data tahunan"}
             </div>
             <h2>
               {before[0]} · {par ? "Parameter seluruh periode" : before[1]}

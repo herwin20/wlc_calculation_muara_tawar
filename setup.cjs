@@ -2,7 +2,7 @@ require("./sheets.cjs")
   .setup()
   .then(() =>
     console.log(
-      "200 baris tahunan dan 5 parameter unit siap. Jalankan npm run dev.",
+      "360 baris tahunan dan 9 parameter unit siap. Jalankan npm run dev.",
     ),
   )
   .catch((e) => {

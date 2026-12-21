@@ -2,7 +2,7 @@ const fs = require("node:fs"),
   path = require("node:path"),
   crypto = require("node:crypto");
 const seed = require("./data/seed.json"),
-  { validate } = require("./ui/model");
+  { validate, upgrade, is5 } = require("./ui/model");
 const file = (name) => path.join(__dirname, name);
 const names = ["Tahunan", "Parameter"],
   cols = ["AA", "T"];
@@ -116,7 +116,14 @@ async function read() {
       Array.from({ length: seed[names[i]][0].length }, (_, j) => r[j] ?? ""),
     );
   });
-  return validate(d, seed);
+  const merged = upgrade(d, seed);
+  if (merged !== d) {
+    merged.legacy = true;
+    merged.pending = merged.Parameter.slice(d.Parameter.length).map(
+      (r) => r[0],
+    );
+  }
+  return validate(merged, seed);
 }
 function ranges(tab, idx, before, after) {
   if (
@@ -144,6 +151,8 @@ async function save({ tab, before, after }) {
   const d = await read();
   if (!names.includes(tab) || !Array.isArray(before))
     throw Error("Tujuan tidak valid.");
+  if (d.pending?.includes(before[0]))
+    throw Error("Jalankan npm run upgrade:blok12 sebelum edit unit baru.");
   const i = d[tab].findIndex(
     (r, j) =>
       j > 0 &&
@@ -212,4 +221,35 @@ async function setup() {
   });
   await read();
 }
-module.exports = { config, read, save, setup, ranges };
+async function addBlock(only5 = false) {
+  const d = await read();
+  const targets = (d.pending || []).filter((u) => !only5 || is5(u));
+  if (!targets.length) return console.log("Data sudah lengkap.");
+  const meta = await api("?fields=sheets(properties(sheetId,title))");
+  const requests = names.map((title) => ({
+    appendCells: {
+      sheetId: meta.sheets.find((s) => s.properties.title === title).properties
+        .sheetId,
+      rows: seed[title]
+        .filter((r) => targets.includes(r[0]))
+        .map((r) => ({
+          values: r.map((x) =>
+            x === ""
+              ? {}
+              : {
+                  userEnteredValue:
+                    typeof x === "number"
+                      ? { numberValue: x }
+                      : { stringValue: x },
+                },
+          ),
+        })),
+      fields: "userEnteredValue",
+    },
+  }));
+  await api(":batchUpdate", { requests });
+  if ((await read()).pending?.some((u) => targets.includes(u)))
+    throw Error("Verifikasi data gagal.");
+  console.log(targets.join(", ") + " ditambahkan. Muat ulang aplikasi.");
+}
+module.exports = { addBlock, config, read, save, setup, ranges };

@@ -60,9 +60,7 @@ function Sensitivity({ data, s, year, reval }) {
           ))}
         </div>
       </div>
-      <p className="simulation-note">
-        Simulasi saja • Data asli tetap
-      </p>
+      <p className="simulation-note">Simulasi saja • Data asli tetap</p>
       <div className="senrow small">
         <b>Input {year}</b>
         <span>Nilai uji</span>
@@ -111,9 +109,9 @@ function Sensitivity({ data, s, year, reval }) {
       ))}
       <p className="help">
         Setiap uji mengubah satu input pada {year} dan menghitung ulang NPV
-        1996–2036 tanpa menyimpan. CAPEX dan pemeliharaan dalam Rp miliar. EAF
-        dan NCF berubah dalam poin persentase (0–100), pemeliharaan secara
-        relatif. CAPEX minimum nol.
+        {s.rows[0].y - 1}–{s.rows.at(-1).y} tanpa menyimpan. CAPEX dan
+        pemeliharaan dalam Rp miliar. EAF dan NCF berubah dalam poin persentase
+        (0–100), pemeliharaan secara relatif. CAPEX minimum nol.
       </p>
       <p className="help">
         NCF menyesuaikan produksi netto dan bruto untuk simulasi. Input biaya,
@@ -147,7 +145,7 @@ function Timeline({ s, year, pick, tab }) {
       : pair
         ? series.slice(0, 2)
         : series;
-  const rows = zoom ? s.rows.filter((r) => r.y >= 2010) : s.rows;
+  const rows = zoom ? s.rows.filter((r) => r.y >= s.rows[0].y + 13) : s.rows;
   const start = rows[0].y,
     end = rows.at(-1).y;
   const active = rows.find((r) => r.y === (over ?? year)) || rows.at(-1);
@@ -287,13 +285,13 @@ function Timeline({ s, year, pick, tab }) {
           <small>
             {s.unit} · Rp miliar
             {cash
-              ? " · termasuk investasi 1996"
+              ? " · termasuk investasi " + (s.rows[0].y - 1)
               : " per tahun · sebelum pajak"}{" "}
             · Klik grafik untuk memilih tahun
           </small>
         </div>
         <button className="mini" onClick={() => setZoom(!zoom)}>
-          {zoom ? "Tampilkan 1997–2036" : "Fokus 2010–2036"}
+          {zoom ? "Tampilkan semua" : "Fokus " + (s.rows[0].y + 13) + "–" + end}
         </button>
       </div>
       <div className="markbar">
@@ -303,8 +301,8 @@ function Timeline({ s, year, pick, tab }) {
             style={{ borderLeftColor: color }}
             disabled={
               !Number.isInteger(parseInt(v)) ||
-              parseInt(v) < 1997 ||
-              parseInt(v) > 2036 ||
+              parseInt(v) < s.rows[0].y ||
+              parseInt(v) > end ||
               k === "NPV proyek akhir"
             }
             onClick={() => {
@@ -343,7 +341,9 @@ function Timeline({ s, year, pick, tab }) {
             <g key={t}>
               <path
                 d={"M85 " + y(t * 1000) + "H985"}
-                stroke={Math.abs(t) < 1e-8 ? "var(--plot-axis)" : "var(--plot-grid)"}
+                stroke={
+                  Math.abs(t) < 1e-8 ? "var(--plot-axis)" : "var(--plot-grid)"
+                }
               />
               <text x="72" textAnchor="end" y={y(t * 1000) + 4}>
                 {fmt(t, tick < 1 ? 3 : tick % 1 ? 1 : 0)}
@@ -467,7 +467,7 @@ function Timeline({ s, year, pick, tab }) {
       </div>
       <div className="chartnote">
         <div>
-          ━━ Historis s.d. 2025　┄┄ 2026 parsial dan proyeksi 2027–2036　
+          ━━ Historis s.d. 2025　┄┄ 2026 parsial dan proyeksi 2027–{end}　
           <span className="pos">■ Positif</span>　
           <span className="neg">■ Negatif</span>
           {!cash && peak.y < end && (
@@ -492,11 +492,13 @@ function Timeline({ s, year, pick, tab }) {
               {peak.profit < 0
                 ? "Laba ekuivalen selalu negatif. Puncak adalah kerugian terkecil. "
                 : ""}
-              {peak.y === 2036
+              {peak.y === end
                 ? "Puncak di batas studi. Umur optimal masih perlu diuji."
                 : "Puncak model pada usia " +
-                  (peak.y - 1996) +
-                  " tahun sejak 1996."}
+                  (peak.y - s.rows[0].y + 1) +
+                  " tahun sejak " +
+                  (s.rows[0].y - 1) +
+                  "."}
             </b>
           </>
         )}
@@ -534,7 +536,7 @@ export default function Insights({ s, data, year, pick, mode }) {
   return (
     <section className="panel insights">
       <div className="chartTabs">
-        {labels.map((l, j) => (
+        {labels.slice(0, s.combined ? 4 : 5).map((l, j) => (
           <button key={j} aria-pressed={tab === j} onClick={() => select(j)}>
             {l}
           </button>

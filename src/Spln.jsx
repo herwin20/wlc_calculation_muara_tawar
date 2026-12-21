@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { decision as recommend } from "./scenario.cjs";
 import inspect from "./spln.cjs";
 import { Cards, Panel, money, pct, fmt } from "./Shared";
 
@@ -17,10 +18,28 @@ export default function Spln({ data, s, year, mode }) {
 
   const ageKey = "age" + year;
   const age = fs[ageKey];
+  const auto = recommend(
+    s,
+    year,
+    fs,
+    JSON.parse(
+      localStorage.getItem("WLC_move_" + s.unit + "_" + mode + "_" + year) ||
+        "{}",
+    ),
+  );
   const { rows, decision, predicted, result, n, i } = inspect(
     s,
     data,
-    { ...fs, age },
+    {
+      ...fs,
+      age:
+        age ||
+        (auto.basis === "Indikasi model"
+          ? year >= s.peak.y
+            ? "after"
+            : "before"
+          : undefined),
+    },
     year,
   );
   const states = ["Semua", "Teruji", "Belum lengkap", "Perlu verifikasi"];
@@ -66,7 +85,7 @@ export default function Spln({ data, s, year, mode }) {
   return (
     <div className="audit">
       <div className="info">
-        SPLN K5.015:2023 · Level pembangkit, diterapkan per GT. Pemeriksaan
+        SPLN K5.015:2023 · Level pembangkit, diterapkan per unit. Pemeriksaan
         internal atas sebagian butir. Konfirmasikan batas aset dan bukti teknis
         sebelum menyatakan kesesuaian.
       </div>
@@ -92,7 +111,7 @@ export default function Spln({ data, s, year, mode }) {
         <h2>Acuan studi kelayakan · {s.unit}</h2>
         <p className="sub">
           Gunakan FS dengan tahun dasar dan cakupan investasi yang sama. Acuan
-          disimpan di browser per GT untuk kedua skenario. Status umur berlaku
+          disimpan di browser per unit untuk kedua skenario. Status umur berlaku
           untuk tahun {year}.
         </p>
         <div className="refs">
@@ -121,14 +140,15 @@ export default function Spln({ data, s, year, mode }) {
               value={age || ""}
               onChange={(e) => update(ageKey, e.target.value)}
             >
-              <option value="">Belum dikonfirmasi</option>
+              <option value="">Otomatis dari EAP</option>
               <option value="before">Belum tercapai</option>
               <option value="after">Sudah tercapai</option>
             </select>
           </label>
         </div>
         <p className="note">
-          {age === "after" ? (
+          {auto.basis} • {auto.advice}.{" "}
+          {decision === "Kajian pelepasan" ? (
             "Tinjau opsi relokasi atau pelepasan bersama tim teknis. Konfirmasi ini tidak langsung memerintahkan penghentian unit."
           ) : (
             <>

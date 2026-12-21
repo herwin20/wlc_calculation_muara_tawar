@@ -16,7 +16,7 @@ function inspect(s, data, fs, year) {
       : "Optimasi"
     : "Menunggu FS / IRR";
   const predicted =
-    s.peak.y === 2036
+    s.peak.y === s.rows.at(-1).y
       ? "Batas studi"
       : year >= s.peak.y
         ? "Puncak tercapai"
@@ -51,14 +51,14 @@ function inspect(s, data, fs, year) {
     "Puncak laba",
     valid &&
       s.peak.profit === Math.max(...profits) &&
-      s.peak.y !== 2036 &&
+      s.peak.y !== s.rows.at(-1).y &&
       s.peak.profit > 0
       ? ok
       : check,
     "Maksimum model pada " +
       s.peak.y +
       ". " +
-      (s.peak.y === 2036
+      (s.peak.y === s.rows.at(-1).y
         ? "Perpanjang horizon untuk menemukan titik balik. "
         : "Validasi proyeksi dan batas umur teknis. ") +
       (s.peak.profit <= 0 ? "Belum ada laba ekuivalen positif." : ""),
@@ -75,7 +75,8 @@ function inspect(s, data, fs, year) {
     count(hist, 4) === hist.length && count(hist, 3) === hist.length
       ? check
       : gap,
-    "1997–2026 mencakup " +
+    s.rows[0].y +
+      "–2026 mencakup " +
       count(hist, 4) +
       " nilai EAF dan " +
       count(hist, 3) +

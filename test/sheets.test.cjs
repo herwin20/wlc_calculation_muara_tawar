@@ -8,6 +8,7 @@ test('Simulasi autentikasi, edit GT21 2033, dan penolakan perubahan bersamaan',a
  const fs=require('node:fs'),crypto=require('node:crypto'),service=require('../sheets.cjs')
  const {privateKey,publicKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048})
  const original=fs.readFileSync
+ const exists=fs.existsSync; t.mock.method(fs,"existsSync",p=>String(p).endsWith("config.json")||exists(p))
  t.mock.method(fs,'readFileSync',(p,...args)=>{
   if(String(p).endsWith('config.json'))return JSON.stringify({spreadsheetId:'abcdef0123456789'})
   if(String(p).endsWith('service-account.json'))return JSON.stringify({type:'service_account',client_email:'test@example.invalid',private_key:privateKey.export({format:'pem',type:'pkcs8'})})
@@ -33,4 +34,25 @@ test('Simulasi autentikasi, edit GT21 2033, dan penolakan perubahan bersamaan',a
  assert.equal((await service.save(change)).Tahunan[157][9],50000)
  await assert.rejects(service.save(change),/Baris ini berubah/)
  assert.equal(writes,1)
+})
+test('Migrasi 5 ke 7 lalu 9 unit sekali saja, data lama tetap',async t=>{
+ const service=require('../sheets.cjs'),crypto=require('node:crypto')
+ const {privateKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048})
+ const prev=process.env; t.after(()=>{process.env=prev});process.env={...prev,GOOGLE_SPREADSHEET_ID:'mock-sheet-1234567890',GOOGLE_SERVICE_ACCOUNT_JSON:JSON.stringify({type:'service_account',client_email:'test@example.invalid',private_key:privateKey.export({format:'pem',type:'pkcs8'})})}
+ let writes=0
+ const source={Tahunan:d.Tahunan.slice(0,201),Parameter:d.Parameter.slice(0,6)}
+ t.mock.method(global,'fetch',async(url,opt)=>{
+   if(url.endsWith('/token'))return Response.json({access_token:'mock'})
+   if(url.includes('batchGet'))return Response.json({valueRanges:Object.values(source).map(values=>({values}))})
+   if(url.includes('?fields='))return Response.json({sheets:Object.keys(source).map((title,sheetId)=>({properties:{title,sheetId}}))})
+   assert.ok(url.endsWith(':batchUpdate'))
+   const reqs=JSON.parse(opt.body).requests
+   assert.deepEqual(reqs.map(r=>r.appendCells.rows.length),[80,2])
+   for(const {appendCells:a} of reqs)Object.values(source)[a.sheetId].push(...a.rows.map(r=>r.values.map(v=>v.userEnteredValue?.stringValue??v.userEnteredValue?.numberValue??'')))
+   writes++
+   return Response.json({})
+ })
+ assert.equal((await service.read()).legacy,true)
+ await service.addBlock(true);await service.addBlock(true);await service.addBlock();await service.addBlock()
+ assert.equal(writes,2);assert.deepEqual(source,d)
 })

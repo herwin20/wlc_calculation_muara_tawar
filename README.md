@@ -2,11 +2,11 @@
  
 # WLC · Muara Tawar
  
-**Whole Life Cost untuk lima unit turbin gas**
+**Whole Life Cost untuk enam turbin gas, ST58 dan gabungan Blok 5**
  
 Bandingkan dampak investasi, biaya operasi, dan revaluasi aset terhadap arus kas dan umur ekonomis pembangkit.
  
-![Versi](https://img.shields.io/badge/versi-1.3.0-007B72?style=flat-square)
+![Versi](https://img.shields.io/badge/versi-1.5.0-007B72?style=flat-square)
 ![React](https://img.shields.io/badge/React-19-102D3A?style=flat-square&logo=react)
 ![Node.js](https://img.shields.io/badge/Node.js-22.12%2B-356D36?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Google Sheets](https://img.shields.io/badge/Google_Sheets-opsional-176B49?style=flat-square&logo=googlesheets&logoColor=white)
@@ -19,13 +19,25 @@ Bandingkan dampak investasi, biaya operasi, dan revaluasi aset terhadap arus kas
  
 *Seluruh angka pada tangkapan layar adalah data simulasi.*
  
+## Blok 5 dan kajian relokasi
+
+**Pembaruan dari lima GT.** Ekstrak ke folder baru agar konfigurasi lama tetap aman. Pakai Node.js 22.12+ dan jalankan `npm ci` lalu `npm run dev`. Mode lokal dapat berjalan tanpa kredensial. Untuk koneksi lama, salin .env dari perangkat sendiri atau gunakan config.json dan credentials/service-account.json. Jangan unggah kunci ke GitHub. Di Vercel pertahankan variabel lingkungan dan pengamanan edit lama.
+
+Untuk Google Sheets yang sudah memuat lima GT, cadangkan data dan hentikan edit bersamaan. Jalankan **`npm run upgrade:blok5` satu kali** dari terminal lokal dengan akses editor. Perintah memvalidasi struktur sebelum menambahkan 80 baris Tahunan dan dua baris Parameter dalam satu batch. Data lama dipertahankan. Data parsial ditolak. Sebelum migrasi, GT51 dan ST58 memakai data bawaan dalam mode baca. Tanpa koneksi, data lama di browser digabung otomatis saat dimuat. Jangan jalankan setup untuk lembar yang sudah ada.
+
+- **GT51 dan ST58** memakai DMN 143 dan 71 MW. Investasi awal dan nilai revaluasi blok 2023–2026 dibagi dengan rasio DMN. Alokasi historis 2012–2022 membebankan gas ke GT51 dan komponen C menurut produksi. ST58 memakai sisa data blok, lalu angka per unit tahun 2023–2025. Tahun 2026 parsial, biaya tertentu diprorata menurut produksi. Pemeliharaan 2022 kosong dihitung nol. Konfirmasi dasar biaya dan NBV sebelum keputusan.
+- **Blok 5** menggabungkan komponen biaya dan pendapatan, memakai bobot DMN untuk EAF dan NCF, serta menghitung ulang pajak pada tingkat blok. Pendanaan, WACC, tarif pajak dan tingkat EAC gabungan mengacu GT51. Edit unit penyusun. Hindari menghitung blok dan kedua mesin dua kali. Gunakan tahun dasar sama untuk perbandingan. Tarif A/B Blok 5 memakai DMN × EAF/100. Lima unit awal mempertahankan rumus rev2.6 agar hasil tetap cocok dengan acuan pengguna.
+- **Simulasi EAF & CF** mengganti EAF, CF netto, produksi dan pendapatan A–D mulai 2027 untuk semua tahun proyeksi. Campuran bahan bakar mengikuti rasio terhadap produksi bruto atau SFC gas jika riwayat tidak ada. C diasumsikan menutup bahan bakar. Biaya B dan D, pendapatan F dan CAPEX mengikuti data dasar. Ambang dicari dari NPV proyek lanjutan per akhir 2026 dengan CF ≤ EAF. Angka simulasi hanya untuk pengujian asumsi. Periksa pembayaran standby PJBTL, kebutuhan overhaul dan biaya yang belum masuk.
+- **Kajian Relokasi** memakai tahun evaluasi pilihan. Pilih data dasar atau simulasi unit. Indikasi SPLN K5.015:2023 §4.29 dan §6.2.2 memakai puncak EAP positif tunggal sebelum akhir horizon. Jika tidak pasti, konfirmasi umur di tab SPLN berdasarkan bukti. Sebelum puncak bandingkan NPV dan IRR dengan FS. Setelah umur tercapai, kaji pelepasan. Selisih NPV merupakan analisis tambahan. Nilai tujuan sebelum biaya pindah dikurangi seluruh biaya pindah dan NPV operasi saat ini, dengan ketiganya dalam Rp miliar pada akhir tahun evaluasi. Gunakan horizon dan WACC yang sama. Rekomendasi relokasi untuk studi lanjut memerlukan konfirmasi umur, selisih positif dan verifikasi teknis serta sistem. Tidak ada persetujuan otomatis.
+- **Penyimpanan**. Asumsi simulasi, FS dan kajian tujuan disimpan di browser. Input unit mengikuti mode lokal atau Sheets. CSV data dasar tidak memuat perubahan simulasi.
+
 ## Apa yang bisa dianalisis?
  
-Model mencakup **GT11, GT12, GT13, GT21, dan GT22** dengan investasi awal pada 1996 dan arus kas tahunan selama 1997–2036. Pilih unit dan tahun untuk mengubah input. Aplikasi menghitung ulang hasil sepanjang periode kajian.
+Blok 5 mencakup GT51 dan ST58 (2012–2051). Model awal mencakup **GT11, GT12, GT13, GT21, dan GT22** dengan investasi awal pada 1996 dan arus kas tahunan selama 1997–2036. Pilih unit dan tahun untuk mengubah input. Aplikasi menghitung ulang hasil sepanjang periode kajian.
  
 | Pertanyaan | Menu | Hasil |
 | --- | --- | --- |
-| Unit mana yang memberi nilai ekonomi tertinggi? | Ringkasan | NPV dan IRR proyek serta ekuitas untuk lima GT |
+| Unit mana yang memberi nilai ekonomi tertinggi? | Ringkasan | NPV dan IRR proyek serta ekuitas untuk setiap unit |
 | Bagaimana pengaruh tambahan investasi pada satu tahun? | Data tahunan · Arus kas | CAPEX, EBITDA, pajak, arus kas bebas dan nilai kini kumulatif |
 | Seberapa besar pengaruh revaluasi? | Perbandingan | Nilai buku, selisih NPV dan IRR untuk dua skenario |
 | Asumsi apa yang berlaku selama masa studi? | Parameter | DMN, tarif, pendanaan, pajak, WACC dan eskalasi |
@@ -43,7 +55,7 @@ npm run dev
  
 Buka **[http://127.0.0.1:5173](http://127.0.0.1:5173)**. Biarkan terminal terbuka selama bekerja. Tekan `Ctrl+C` untuk berhenti.
  
-Jika menggunakan paket rilis v1.3 yang sudah berisi `ui/bundle.js`, cukup jalankan `npm run dev` untuk mencoba aplikasi. Tanpa konfigurasi Google Sheets, aplikasi memakai **Mode lokal**.
+Jika menggunakan paket rilis v1.5 yang sudah berisi `ui/bundle.js`, cukup jalankan `npm run dev` untuk mencoba aplikasi. Tanpa konfigurasi Google Sheets, aplikasi memakai **Mode lokal**.
  
 > [!IMPORTANT]
 > Data lokal tersimpan di profil browser pada alamat dan port yang digunakan. Perubahan lokal tidak otomatis pindah ke Google Sheets. Periksa indikator penyimpanan di bilah samping sebelum mengedit.
@@ -95,7 +107,7 @@ Menu **Kesimpulan & Rekomendasi** memakai kriteria internal NPV positif dan IRR 
 Acuan FS disimpan di browser per GT. Konfirmasi umur disimpan per GT dan tahun. Keduanya digunakan pada kedua skenario. **Unduh matriks CSV** mengekspor seluruh butir pemeriksaan.
  
 > [!NOTE]
-> **Teruji** hanya menunjukkan bahwa pemeriksaan matematis pada baris tersebut berhasil. Status **Belum lengkap** dan **Perlu verifikasi** menunjukkan data atau bukti yang perlu ditinjau. Puncak laba pada 2036 berada di batas simulasi sehingga umur optimal belum dapat dipastikan. Matriks ini tidak mengesahkan kepatuhan penuh terhadap SPLN.
+> **Teruji** hanya menunjukkan bahwa pemeriksaan matematis pada baris tersebut berhasil. Status **Belum lengkap** dan **Perlu verifikasi** menunjukkan data atau bukti yang perlu ditinjau. Puncak laba pada 2036 atau 2051 berada di batas simulasi sehingga umur optimal belum dapat dipastikan. Matriks ini tidak mengesahkan kepatuhan penuh terhadap SPLN.
  
 ## Google Sheets
  
@@ -103,7 +115,7 @@ Acuan FS disimpan di browser per GT. Konfirmasi umur disimpan per GT dan tahun. 
 <summary><strong>Konfigurasi penyimpanan bersama</strong></summary>
  
 1. Aktifkan Google Sheets API pada proyek Google Cloud. Buat service account dan simpan kunci JSON di `credentials/service-account.json`.
-2. Impor `data/WLC_Data_5GT.xlsx` ke Google Sheets. Pertahankan nama tab, judul kolom dan urutan kolom.
+2. Impor `data/WLC_Data_7Unit.xlsx` ke Google Sheets. Pertahankan nama tab, judul kolom dan urutan kolom.
 3. Bagikan spreadsheet kepada alamat `client_email` milik service account dengan akses **Editor**.
 4. Buat atau ubah `config.json` di dekat `package.json`. Gunakan ID di antara `/d/` dan `/edit` pada URL spreadsheet.
  
@@ -117,8 +129,8 @@ Acuan FS disimpan di browser per GT. Konfirmasi umur disimpan per GT dan tahun. 
  
 | Tab | Struktur |
 | --- | --- |
-| `Tahunan` | 200 baris data, masing-masing satu kombinasi unit dan tahun |
-| `Parameter` | 5 baris data, masing-masing satu unit |
+| `Tahunan` | 280 baris data, masing-masing satu kombinasi unit dan tahun |
+| `Parameter` | 7 baris data, masing-masing satu unit |
  
 Jika memakai spreadsheet kosong, jalankan `npm run setup` sekali setelah mengatur akses. Lewati perintah ini jika sudah mengimpor Excel.
  

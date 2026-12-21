@@ -131,7 +131,7 @@ export function Table({
                 key={row[0]}
                 className={row[0] === selected ? "chosen" : ""}
                 data-y={row[0]}
-                onClick={() => onPick(row[0])}
+                onClick={() => onPick?.(row[0])}
               >
                 {row.map((x, i) => (
                   <td
@@ -154,7 +154,7 @@ export function Table({
 
 export function Graph({ rows, series, title, year, pick }) {
   const [hover, set] = useState(null),
-    idx = hover ?? year - 1997;
+    idx = hover ?? year - rows[0].y;
   const vals = rows.flatMap((r) => series.map(([k]) => r[k] / 1000)),
     hi = Math.max(0, ...vals),
     lo = Math.min(0, ...vals),

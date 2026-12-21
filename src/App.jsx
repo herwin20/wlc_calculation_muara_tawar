@@ -1,7 +1,15 @@
 import "@fontsource-variable/plus-jakarta-sans/wght.css";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { run, validate, units } from "../ui/model";
+import {
+  run,
+  validate,
+  scopes,
+  upgrade,
+  members,
+  first,
+  is5,
+} from "../ui/model";
 import seed from "../data/seed.json";
 import "../ui/client";
 import { paths } from "./labels";
@@ -16,11 +24,15 @@ const titles = [
   "Kesimpulan & Rekomendasi",
   "Kesesuaian SPLN",
   "Panduan",
+  "Simulasi EAF & CF",
+  "Kajian Relokasi",
 ];
 const icons = [
   ...paths.slice(0, 6),
   "M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6",
   paths[6],
+  "M3 19h18M5 15l5-6 4 3 6-8M15 4h5v5",
+  "M3 7h17l-4-4M21 17H4l4 4",
 ];
 const key = "WLC_MT_26_local",
   modes = ["Non Reval", "Skema 2"];
@@ -68,9 +80,7 @@ function PasswordBox({ challenge, finish }) {
       }}
     >
       <form onSubmit={confirm} className="auth-form">
-        <h2 id="wlc-title">
-          {saving ? "Simpan perubahan" : "Buka editor"}
-        </h2>
+        <h2 id="wlc-title">{saving ? "Simpan perubahan" : "Buka editor"}</h2>
         <label className="auth-field">
           Password WLC
           <input
@@ -104,8 +114,8 @@ function App() {
   const [challenge, setChallenge] = useState(null);
   const [compact, setCompact] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [mobile, setMobile] = useState(() =>
-    window.matchMedia("(max-width: 960px)").matches,
+  const [mobile, setMobile] = useState(
+    () => window.matchMedia("(max-width: 960px)").matches,
   );
   const [theme, setTheme] = useState(() =>
     document.documentElement.classList.contains("dark") ? "dark" : "light",
@@ -117,7 +127,8 @@ function App() {
     return new Promise((resolve) => setChallenge({ payload, resolve }));
   }
   async function startEdit() {
-    if (busy || challenge) return;
+    if (data.pending?.includes(unit) || members[unit] || busy || challenge)
+      return;
     if (remote && !connected) {
       note("Edit terkunci. Muat ulang setelah Google Sheets tersambung.");
       return;
@@ -127,8 +138,8 @@ function App() {
   }
   const [data, setData] = useState(seed),
     [page, go] = useState(0),
-    [unit, change] = useState("GT11"),
-    [year, pick] = useState(2027),
+    [unit, setUnit] = useState("GT11"),
+    [year, pick] = useState(2026),
     [m, setMode] = useState(0);
   const [connected, connect] = useState(false),
     [busy, lock] = useState(true),
@@ -160,8 +171,9 @@ function App() {
       [...panel.querySelectorAll("button:not(:disabled)")].filter(
         (button) => button.getClientRects().length,
       );
-    (panel.querySelector(".drawer-close") || panel.querySelector("nav button"))
-      ?.focus();
+    (
+      panel.querySelector(".drawer-close") || panel.querySelector("nav button")
+    )?.focus();
     function handleKeyDown(event) {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -206,8 +218,12 @@ function App() {
     } catch {}
     setTheme(next);
   }
+  function change(u) {
+    setUnit(u);
+    pick((y) => Math.max(first(u), Math.min(first(u) + 39, y)));
+  }
   const pairs = useMemo(
-    () => units.map((u) => [run(data, u), run(data, u, true)]),
+    () => scopes.map((u) => [run(data, u), run(data, u, true)]),
     [data],
   );
   const all = pairs.map((pair) => pair[m]),
@@ -222,10 +238,21 @@ function App() {
     try {
       const res = await window.sheets.load();
       connect(!!res.data);
-      note(res.error ? "Mode lokal terpisah. " + res.error : "");
+      note(
+        res.data?.legacy
+          ? "Unit bawaan sementara • " +
+              res.data.pending.join(", ") +
+              ". Jalankan npm run upgrade:blok12 untuk melengkapi Sheets."
+          : res.error
+            ? "Mode lokal terpisah. " + res.error
+            : "",
+      );
       setData(
         validate(
-          res.data || JSON.parse(localStorage.getItem(key)) || seed,
+          upgrade(
+            res.data || JSON.parse(localStorage.getItem(key)) || seed,
+            seed,
+          ),
           seed,
         ),
       );
@@ -364,7 +391,7 @@ function App() {
           >
             ↻ Muat ulang
           </button>
-          <div className="version">UP Muara Tawar · v1.4</div>
+          <div className="version">UP Muara Tawar · v1.6</div>
         </div>
       </aside>
       {drawerOpen && (
@@ -457,83 +484,118 @@ function App() {
           </button>
         </div>
         <main className="content">
-        <header className="page-header">
-          <div>
-            <div className="eyebrow">
-              {page === 6
-                ? "SPLN K5.015:2023   /   UMUR EKONOMIS"
-                : "WHOLE LIFE COST   /   1997 – 2036"}
+          <header className="page-header">
+            <div>
+              <div className="eyebrow">
+                {page === 6
+                  ? "SPLN K5.015:2023   /   UMUR EKONOMIS"
+                  : "WHOLE LIFE COST   /   " +
+                    s.rows[0].y +
+                    " – " +
+                    s.rows.at(-1).y}
+              </div>
+              <h1>{titles[page]}</h1>
+              <p className="header-context">
+                {unit} <span aria-hidden="true">·</span> {year}{" "}
+                <span aria-hidden="true">·</span> {mode}{" "}
+                <span aria-hidden="true">·</span> Periode {s.rows[0].y}–
+                {s.rows.at(-1).y}
+              </p>
             </div>
-            <h1>{titles[page]}</h1>
-            <p className="header-context">
-              {unit} <span aria-hidden="true">·</span> {year}{" "}
-              <span aria-hidden="true">·</span> {mode}{" "}
-              <span aria-hidden="true">·</span> Periode 1997–2036
-            </p>
-          </div>
-          <div className="actions">
-            <button onClick={csv}>Ekspor CSV</button>
-            <button
-              id="edit"
-              className="primary"
-              disabled={busy}
-              onClick={startEdit}
-            >
-              Edit {par ? "parameter" : year}
-            </button>
-          </div>
-        </header>
-        <div id="filters">
-          <label>
-            Unit
-            <select
-              id="unit"
-              value={unit}
-              onChange={(e) => change(e.target.value)}
-            >
-              {units.map((u) => (
-                <option key={u}>{u}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Tahun
-            <select
-              id="year"
-              value={year}
-              onChange={(e) => pick(+e.target.value)}
-            >
-              {s.rows.map((x) => (
-                <option key={x.y}>{x.y}</option>
-              ))}
-            </select>
-          </label>
-          <div id="modes">
-            {modes.map((name, j) => (
+            <div className="actions">
+              <button onClick={csv}>CSV data dasar</button>
               <button
-                key={name}
-                className={m === j ? "selected" : ""}
-                data-mode={j}
-                onClick={() => setMode(j)}
+                id="edit"
+                className="primary"
+                disabled={busy || members[unit] || data.pending?.includes(unit)}
+                onClick={startEdit}
               >
-                {name}
+                {members[unit]
+                  ? members[unit].join(" + ")
+                  : "Edit " + (par ? "parameter" : year)}
               </button>
-            ))}
+            </div>
+          </header>
+          <div id="filters">
+            <label>
+              Unit
+              <select
+                id="unit"
+                value={unit}
+                onChange={(e) => change(e.target.value)}
+              >
+                {scopes.map((u) => (
+                  <option key={u}>{u}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Tahun
+              <select
+                id="year"
+                value={year}
+                onChange={(e) => pick(+e.target.value)}
+              >
+                {s.rows.map((x) => (
+                  <option key={x.y}>{x.y}</option>
+                ))}
+              </select>
+            </label>
+            <div id="modes">
+              {modes.map((name, j) => (
+                <button
+                  key={name}
+                  className={m === j ? "selected" : ""}
+                  data-mode={j}
+                  onClick={() => setMode(j)}
+                >
+                  {name === "Skema 2" ? "Reval · Skema 2" : name}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        {notice && <div id="notice">{notice}</div>}
-        <div className="view-enter" key={page}>
-          <Pages
-            {...{ data, all, pairs, s, page, year, pick, change, mode }}
-            edit={startEdit}
-          />
-        </div>
+          {notice && <div id="notice">{notice}</div>}
+          {members[unit] && !is5(unit) && (
+            <p className="b5-note">
+              {members[unit].join(" + ")} • Edit pada unit masing-masing. Pajak
+              dihitung pada tingkat blok.{" "}
+              {unit === "Blok 2"
+                ? "ST20 masuk sejak 2022. Studi gabungan berakhir 2036 mengikuti GT, tanpa nilai jual akhir."
+                : "Angka ST14 sebelum 2023 merupakan alokasi."}
+            </p>
+          )}
+          {unit === "ST20" && (
+            <p className="b5-note">
+              ST2.0 • Investasi awal MT20. EAF 2022 tercatat 0% meski ada
+              produksi. Periksa data COD. Proyeksi setelah 2036 mengandaikan
+              pasokan uap tetap tersedia.
+            </p>
+          )}
+          {unit === "ST14" && (
+            <p className="b5-note">
+              ST1.4 • Alokasi hingga 2022 menurut produksi netto. Verifikasi NBV
+              yang berlabel GT 14 di sumber.
+            </p>
+          )}
+          {is5(unit) && (
+            <p className="b5-note">
+              {members[unit]
+                ? "GT51 + ST58 • Edit masing-masing unit. Pajak dihitung ulang pada tingkat blok dengan asumsi pendanaan GT51."
+                : "2012–2022 • Gas dialokasikan ke GT51, komponen C dibagi menurut produksi. Gunakan Blok 5 untuk evaluasi gabungan."}
+            </p>
+          )}
+          <div className="view-enter" key={page + unit}>
+            <Pages
+              {...{ data, all, pairs, s, page, year, pick, change, mode, go }}
+              edit={startEdit}
+            />
+          </div>
         </main>
       </div>
       {editing && (
         <Editor
           {...{ before, par, busy }}
-          values={pairs[units.indexOf(unit)][1].rows[year - 1997]}
+          values={pairs[scopes.indexOf(unit)][1].rows[year - s.rows[0].y]}
           onSave={save}
           close={() => edit(false)}
         />

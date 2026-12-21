@@ -24,8 +24,8 @@ const titles = [
   "Kesimpulan & Rekomendasi",
   "Kesesuaian SPLN",
   "Panduan",
-  "Simulasi EAF & CF",
-  "Kajian Relokasi",
+  "Simulasi Semua Status",
+  "Status Unit",
 ];
 const icons = [
   ...paths.slice(0, 6),

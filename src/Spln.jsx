@@ -143,6 +143,7 @@ export default function Spln({ data, s, year, mode }) {
               <option value="">Otomatis dari EAP</option>
               <option value="before">Belum tercapai</option>
               <option value="after">Sudah tercapai</option>
+              <option value="unvalidated">Belum tervalidasi</option>
             </select>
           </label>
         </div>

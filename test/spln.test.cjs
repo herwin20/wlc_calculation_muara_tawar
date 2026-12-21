@@ -1,9 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),inspect=require('../src/spln.cjs'),seed=require('../data/seed.json'),{run}=require('../ui/model')
 const s=run(seed,'GT11'),fs={age:'before',npv:500,irr:10}
 test('FS dan umur belum dikonfirmasi',()=>{
- assert.equal(inspect(s,seed,{},2027).decision,'Verifikasi umur')
+ assert.equal(inspect(s,seed,{},2027).decision,'Menunggu FS / IRR')
  assert.equal(inspect(s,seed,{age:'before'},2027).decision,'Menunggu FS / IRR')
- assert.equal(inspect(s,seed,{...fs,age:'after'},2027).decision,'Kajian pelepasan')
+ assert.equal(inspect(s,seed,{...fs,age:'after'},2027).decision,'Kajian Perpanjangan Umur')
 })
 test('Kedua indikator harus mencapai FS, termasuk saat nilainya sama',()=>{
  for(const [npv,irr,expected] of [[500,10,'BaU'],[600,8,'Optimasi'],[500,15,'Optimasi'],[500,10,'BaU']])

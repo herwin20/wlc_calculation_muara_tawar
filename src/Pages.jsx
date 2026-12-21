@@ -1,4 +1,4 @@
-import { Study, Relocation } from "./Study";
+import { Study, StatusUnit } from "./Study";
 import Insights from "./Insight";
 import { Cards, Table, Graph, fmt, money, pct } from "./Shared";
 import { paramLabels } from "./labels";
@@ -24,7 +24,7 @@ export default function Pages({
   const view = s.combined || data;
   if (page === 8) return <Study {...{ data, s, year, mode, go }} />;
   if (page === 9)
-    return <Relocation {...{ data, s, all, year, change, mode, go }} />;
+    return <StatusUnit {...{ data, s, all, year, change, mode, go }} />;
   const raw = view.Tahunan.filter((a) => a[0] === unit),
     row = (y) => raw.find((a) => a[1] === y);
   const [cap, rot, eaf] = [9, 3, 4].map(
@@ -205,7 +205,7 @@ export default function Pages({
       impact = b.netPV - a.netPV;
     return (
       <>
-        <Relocation compact {...{ data, s, all, year, change, mode, go }} />
+        <StatusUnit compact {...{ data, s, all, year, change, mode, go }} />
         <Cards
           items={[
             summary[0],

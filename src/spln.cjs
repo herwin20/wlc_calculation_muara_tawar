@@ -22,11 +22,17 @@ function inspect(s, data, fs, year) {
         ? "Puncak tercapai"
         : "Sebelum puncak";
   const decision =
-    fs.age === "after"
-      ? "Kajian pelepasan"
-      : fs.age === "before"
-        ? result
-        : "Verifikasi umur";
+    !ready
+      ? "Menunggu FS / IRR"
+      : fs.age === "unvalidated"
+        ? "Validasi Umur Ekonomis"
+        : fs.age === "after"
+          ? s.netPV / 1000 >= n && s.irr * 100 >= i
+            ? "Kajian Perpanjangan Umur"
+            : "Kajian Penghentian Operasi"
+          : fs.age === "before"
+            ? result
+            : "Validasi Umur Ekonomis";
   const ok = "Teruji",
     gap = "Belum lengkap",
     check = "Perlu verifikasi";

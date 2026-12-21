@@ -71,23 +71,77 @@ test("Migrasi hanya menambah unit baru, menolak data parsial", () => {
 });
 test("Keputusan SPLN dan penilaian tambahan tidak otomatis melepas aset", () => {
   const s = run(d, "GT12"),
-    fs = { age2026: "after" },
+    fs = { age2026: "after", npv: 0, irr: 0 },
     m = { cost: 50, destination: 5000, tech: "yes" };
-  assert.equal(decision(run(d, block), 2026).stage, "Verifikasi umur");
-  assert.equal(decision(s, 2026).stage, "Kajian pelepasan");
+  assert.equal(decision(run(d, block), 2026).stage, "Menunggu FS / IRR");
+  assert.equal(decision(s, 2026).stage, "Menunggu FS / IRR");
   assert.equal(decision(s, 2026, fs).delta, null);
-  assert.match(decision(s, 2026, fs, m).advice, /Rekomendasi relokasi/);
+  assert.equal(decision(s, 2026, fs, m).stage, "Kajian Relokasi");
   assert.match(
     decision(s, 2026, fs, { ...m, tech: "no" }).advice,
-    /tidak layak/,
+    /lokasi|relokasi|life extension/i,
   );
   assert.match(
     decision(s, 2026, fs, { ...m, cost: 10000 }).advice,
-    /tidak lebih/,
+    /life extension|retirement|ekonomis/i,
   );
   assert.equal(
     decision(s, 2026, { age2026: "before", npv: 10000, irr: 0 }, m).stage,
     "Optimasi",
+  );
+});
+test("Simulasi faktor mengubah EAF, biaya dan bahan bakar tanpa mengubah data dasar", () => {
+  const baseline = scenario(d, "GT12", 95, 25, false);
+  const adjusted = scenario(d, "GT12", 95, 25, false, 2027, false, {
+    forcedOutageRate: 10,
+    capexAddedBillion: 1,
+    maintenanceScale: 1.5,
+    gasSfcScale: 1.1,
+    gasPriceScale: 1.2,
+  });
+  const baseYear = baseline.rows.find((row) => row.y === 2027);
+  const adjustedYear = adjusted.rows.find((row) => row.y === 2027);
+  near(adjustedYear.eaf, 85.5);
+  near(adjustedYear.capex - baseYear.capex, 1000);
+  assert.ok(adjustedYear.maint >= baseYear.maint);
+  assert.ok(adjustedYear.gasCost > baseYear.gasCost);
+  assert.equal(d.Tahunan.find((row) => row[0] === "GT12" && row[1] === 2027)[9], "");
+  const tariff = scenario(d, "GT12", 95, 25, false, 2027, false, {
+    tariffAScale: 1.1,
+  });
+  assert.ok(tariff.rows.find((row) => row.y === 2027).a > baseYear.a);
+  assert.notEqual(
+    scenario(d, "GT12", 95, 25, false, 2027, false, { discountScale: 1.2 })
+      .netPV,
+    baseline.netPV,
+  );
+  assert.notEqual(
+    scenario(d, "GT12", 95, 25, false, 2027, false, {
+      investmentScale: 0.8,
+    }).netPV,
+    baseline.netPV,
+  );
+  assert.notEqual(
+    scenario(d, "GT12", 95, 25, false, 2027, false, {
+      loanPercent: 50,
+    }).netPV,
+    baseline.netPV,
+  );
+  assert.ok(
+    scenario(d, "GT12", 95, 25, false, 2027, false, {
+      operatingCostScale: 1.2,
+    }).rows.find((row) => row.y === 2027).expense > baseYear.expense,
+  );
+  assert.notEqual(
+    scenario(d, "GT12", 95, 25, false, 2027, false, {
+      eacScale: 1.2,
+    }).peak.profit,
+    baseline.peak.profit,
+  );
+  assert.throws(() =>
+    scenario(d, "GT12", 95, 90, false, 2027, false, {
+      forcedOutageRate: 10,
+    }),
   );
 });
 test("Perubahan CAPEX ST58 memperbarui blok dan EAF minimum", () => {

@@ -26,6 +26,8 @@ const titles = [
   "Panduan",
   "Simulasi Semua Status",
   "Status Unit",
+  "Simulasi BEP",
+  "Kamus WLC",
 ];
 const icons = [
   ...paths.slice(0, 6),
@@ -33,6 +35,8 @@ const icons = [
   paths[6],
   "M3 19h18M5 15l5-6 4 3 6-8M15 4h5v5",
   "M3 7h17l-4-4M21 17H4l4 4",
+  "M3 3v18h18M5 17l6-7 4 3 6-10M4 12h17",
+  "M12 6C9 4 5 4 2 5v14q5-2 10 0 5-2 10 0V5q-5-2-10 1v13",
 ];
 const key = "WLC_MT_26_local",
   modes = ["Non Reval", "Skema 2"];
@@ -206,6 +210,7 @@ function App() {
     else setCompact((collapsed) => !collapsed);
   }
   function selectPage(index) {
+    if(index===10 && page!==10) pick(s.rows.at(-1).y);
     go(index);
     window.scrollTo(0, 0);
     if (mobile) closeDrawer();
@@ -220,6 +225,7 @@ function App() {
   }
   function change(u) {
     setUnit(u);
+    if(page===10) return pick(first(u)+39);
     pick((y) => Math.max(first(u), Math.min(first(u) + 39, y)));
   }
   const pairs = useMemo(
@@ -503,6 +509,7 @@ function App() {
               </p>
             </div>
             <div className="actions">
+              {page===0 && <button className="primary" onClick={()=>selectPage(10)}>Simulasi BEP</button>}
               <button onClick={csv}>CSV data dasar</button>
               <button
                 id="edit"
@@ -536,7 +543,7 @@ function App() {
                 value={year}
                 onChange={(e) => pick(+e.target.value)}
               >
-                {s.rows.map((x) => (
+                {s.rows.filter(x=>page!==10 || x.y>=2027).map((x) => (
                   <option key={x.y}>{x.y}</option>
                 ))}
               </select>

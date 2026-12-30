@@ -122,7 +122,25 @@ function Sensitivity({ data, s, year, reval }) {
     </div>
   );
 }
-function Timeline({ s, year, pick, tab }) {
+export function Shift({title,before,after,end,startLabel="Awal → Simulasi"}){
+  const diff=before&&after?after.at-before.at:null
+  const desc=diff===null?(after?'Muncul dalam simulasi':before?'Tidak muncul dalam simulasi':'Belum teramati sampai '+end):
+    Math.abs(diff)<1e-7?'Tidak bergeser':
+    (Math.abs(diff)<.005?'<0,01':fmt(Math.abs(diff)))+' tahun lebih '+(diff<0?'awal':'lambat')
+  return <div className="shift5">
+    <small>{title} · {startLabel}</small>
+    <b>{before?.year??'—'} → {after?.year??'—'}</b>
+    <span>{desc}</span>
+  </div>
+}
+
+export function Timeline({ s, year, pick: changeYear, tab, simulation }) {
+  const [inspect,inspectYear]=useState(null)
+  const target=s.rows.find(a=>a.y===year)
+  function pick(y){
+    if(simulation) inspectYear(y<2027?y:null)
+    if(!simulation||y>=2027) changeYear(y)
+  }
   const [over, hover] = useState(null),
     [zoom, setZoom] = useState(false);
   const cash = tab === 3,
@@ -145,19 +163,25 @@ function Timeline({ s, year, pick, tab }) {
       : pair
         ? series.slice(0, 2)
         : series;
-  const rows = zoom ? s.rows.filter((r) => r.y >= s.rows[0].y + 13) : s.rows;
+  const original=simulation?.original||[]
+  const initial=simulation?events(original):null
+  const visibleCuts=simulation?[...initial.cuts,...cuts].map(c=>Math.floor(c.at)-2):[]
+  const focusStart=simulation?(simulation.axis?.focusStart??Math.max(s.rows[0].y,Math.min(year-1,2026,...visibleCuts))):s.rows[0].y+13
+  const rows = zoom ? s.rows.filter((r) => r.y >= focusStart) : s.rows;
   const start = rows[0].y,
     end = rows.at(-1).y;
-  const active = rows.find((r) => r.y === (over ?? year)) || rows.at(-1);
-  const vals = rows.flatMap((r) => lines.map(([k]) => r[k] / 1000));
+  const active = rows.find((r) => r.y === (over ?? (simulation && inspect >= start ? inspect : year))) || rows.at(-1);
+  const originalRows=original.filter(a=>a.y>=start)
+  const prior=originalRows.find(a=>a.y===active.y)
+  const equal=(a,b)=>Math.abs(a.at-b.at)<1e-7&&Math.abs(a.level-b.level)<.001
+  const vals = [...rows,...originalRows].flatMap((r) => lines.map(([k]) => r[k] / 1000));
   const bottom = Math.min(0, ...vals),
     top = Math.max(0, ...vals);
   const range = top - bottom || 1;
   const step = Math.pow(10, Math.floor(Math.log10(range / 5)));
-  const tick =
-    ([1, 2, 2.5, 5, 10].find((a) => a * step >= range / 5) || 10) * step;
-  const low = Math.floor(bottom / tick) * tick,
-    high = Math.max(low + tick, Math.ceil(top / tick) * tick);
+  const tick = simulation?.axis?.tick ?? ([1, 2, 2.5, 5, 10].find((a) => a * step >= range / 5) || 10) * step;
+  const low = simulation?.axis?.low ?? Math.floor(bottom / tick) * tick,
+    high = simulation?.axis?.high ?? Math.max(low + tick, Math.ceil(top / tick) * tick);
   const ticks = Array.from(
     { length: Math.round((high - low) / tick) + 1 },
     (_, i) => low + i * tick,
@@ -189,7 +213,7 @@ function Timeline({ s, year, pick, tab }) {
       color: c.up ? teal : red,
       value: pair ? c.level : 0,
       year: c.year,
-      cut: true,
+      level: c.level, cut: true,
     }));
   if (!cash && peak.y >= start)
     marks.push({
@@ -207,6 +231,25 @@ function Timeline({ s, year, pick, tab }) {
       color: purple,
       value: s.rows.find((r) => r.y === now)[base],
     });
+  if(initial){
+    for(const [c,name] of [[first,'BEP 1'],[second,'BEP 2']]){
+      if(!c||c.at<start)continue
+      const m=marks.find(a=>a.cut&&a.at===c.at)
+      if(m)m.caption=initial.cuts.some(a=>equal(a,c))?name:name+' S'
+    }
+    for(const c of initial.cuts){
+      if(c.at<start||cuts.some(a=>equal(a,c)))continue
+      marks.push({at:c.at,year:c.year,value:0,level:c.level,cut:true,original:true,
+        caption:c===initial.first?'BEP 1 A':c===initial.second?'BEP 2 A':c.up?'Naik A':'Turun A',color:'var(--chart-reference)'})
+    }
+  }
+  if(simulation?.investment){
+    const d=simulation.investment
+    const invest=rows.find(r=>r.y===d.year)
+    if(invest)marks.push({at:d.year,year:d.year,caption:"CAPEX",color:"#995312",value:invest.costEAC})
+    const benefit=rows.find(r=>r.y===d.start)
+    if(benefit&&(+d.gain||+d.saving))marks.push({at:d.start,year:d.start,caption:"Manfaat",color:"#146481",value:benefit.profit})
+  }
   const lanes = [];
   marks
     .sort((a, b) => a.at - b.at)
@@ -217,7 +260,7 @@ function Timeline({ s, year, pick, tab }) {
       lanes[lane] = m.cx;
       m.lane = lane;
     });
-  const extra = Math.max(0, lanes.length - 2) * 22;
+  const extra = simulation?.axis?.extra ?? Math.max(0, lanes.length - 2) * 22;
   const segments = rows.slice(1).flatMap((r, i) => {
     const prev = rows[i],
       a = prev[base],
@@ -291,7 +334,7 @@ function Timeline({ s, year, pick, tab }) {
           </small>
         </div>
         <button className="mini" onClick={() => setZoom(!zoom)}>
-          {zoom ? "Tampilkan semua" : "Fokus " + (s.rows[0].y + 13) + "–" + end}
+          {zoom ? "Tampilkan semua" : "Fokus " + focusStart + "–" + end}
         </button>
       </div>
       <div className="markbar">
@@ -315,11 +358,19 @@ function Timeline({ s, year, pick, tab }) {
           </button>
         ))}
       </div>
+      {initial&&<>
+        <div className="shiftGrid5">
+          <Shift title="BEP 1" before={initial.first} after={first} end={end}/>
+          <Shift title="BEP 2" before={initial.second} after={second} end={end}/>
+        </div>
+        <div className="legend5"><span><i/>Awal (A) · ◇</span><span><i/>Simulasi (S) · ●</span>
+         <small>Kurva yang sama berimpit. Histori sampai 2026 tetap.</small></div>
+      </>}
       <div className="readout">
         <b>{active.y}</b>
         {lines.map(([k, l, c]) => (
           <span key={k} style={{ color: c }}>
-            {l} <b>{money(active[k])}</b>
+            {l} {prior&&<span>{money(prior[k])} → </span>}<b>{money(active[k])}</b>
           </span>
         ))}
         {pair && (
@@ -361,6 +412,12 @@ function Timeline({ s, year, pick, tab }) {
             />
           )}
           {segments}
+          {initial&&lines.map(([k,l,color])=><polyline key={k} data-original={k}
+            points={originalRows.filter(a=>a.y>=2026).map(a=>x(a.y)+','+y(a[k])).join(' ')}
+            fill="none" stroke={color} opacity=".62" strokeWidth="3" strokeDasharray="1 5" strokeLinecap="round"/>)}
+          {initial&&originalRows.some(a=>a.y===year)&&lines.map(([k,l,color])=>
+            <rect key={k} width="8" height="8" x="-4" y="-4" fill="var(--surface)" stroke={color} strokeWidth="1.8"
+             transform={'translate('+x(year)+' '+y(original.find(a=>a.y===year)[k])+') rotate(45)'}/>)}
           {lines.map(([k, l, color]) => (
             <g key={k}>
               {[0, 1].map((proj) => (
@@ -373,7 +430,7 @@ function Timeline({ s, year, pick, tab }) {
                   fill="none"
                   stroke={color}
                   strokeWidth="2.5"
-                  strokeDasharray={proj ? "6 4" : undefined}
+                  strokeDasharray={proj ? (simulation?"12 4":"6 4") : undefined}
                   strokeLinejoin="round"
                 />
               ))}
@@ -435,6 +492,18 @@ function Timeline({ s, year, pick, tab }) {
               />
             </g>
           ))}
+          {simulation && marks.filter(m=>m.cut&&!m.original).map(m=>
+            <g key={m.at} data-crossing={m.year}>
+              <line x1={x(m.at)} x2={x(m.at)} y1={y(m.level)} y2={y(0)} stroke={m.color} strokeDasharray="3 4"/>
+              <circle cx={x(m.at)} cy={y(m.level)} r="7" fill="var(--surface)" stroke={m.color} strokeWidth="2.5"/>
+              <circle cx={x(m.at)} cy={y(m.level)} r="3" fill={m.color}/>
+            </g>)}
+          {initial&&initial.cuts.filter(c=>c.at>=start).map(c=>
+            <g key={c.at} data-original-cross={c.year}>
+             <path d={'M'+x(c.at)+' '+y(c.level)+'V'+y(0)} stroke="var(--chart-reference)" strokeDasharray="2 5"/>
+             {[c.level,0].map((v,n)=><rect key={n} x="-7" y="-7" width="14" height="14"
+               transform={'translate('+x(c.at)+' '+y(v)+') rotate(45)'} fill="none" stroke="var(--chart-reference)" strokeWidth="2"/>)}
+            </g>)}
           {rows.map((r, i) => (
             <g key={r.y}>
               {(i === 0 || r.y === end || (r.y % 5 === 0 && end - r.y > 1)) && (
@@ -463,8 +532,23 @@ function Timeline({ s, year, pick, tab }) {
               />
             </g>
           ))}
+          {simulation && year>=start && <g>
+            <circle cx={x(year)} cy={y(target.profit)} r="9" fill="none" stroke={blue} strokeWidth="2.5" pointerEvents="none"/>
+            <circle data-drag={year} cx={x(year)} cy={y(target.profit)} r="14" fill="transparent"
+              style={{touchAction:'none',cursor:'ns-resize'}}
+              onPointerDown={e=>{hover(null);inspectYear(null);simulation.begin(e,{low,high,tick,extra,focusStart})}}
+              onPointerMove={simulation.move} onPointerUp={simulation.finish} onPointerCancel={simulation.finish} onLostPointerCapture={simulation.finish}>
+              <title>Tarik laba {year} ke garis nol</title>
+            </circle></g>}
         </svg>
       </div>
+      {initial && <div className="cross4">
+         {[[initial,'◇ Awal'],[{first,second,cuts},'● Simulasi']].map(([ev,name])=>
+         <div key={name}><b>{name}</b>{ev.cuts.length?ev.cuts.map(c=>
+           <button key={c.at} onClick={()=>{setZoom(false);pick(c.year)}}>
+            {c===ev.first?'BEP 1':c===ev.second?'BEP 2':c.touch?'Sentuh nol':c.up?'Naik':'Turun'} · {c.year} · Rp{money(c.level)} miliar/tahun
+           </button>):<span>Belum ada perpotongan hingga {end}</span>}</div>)}
+      </div>}
       <div className="chartnote">
         <div>
           ━━ Historis s.d. 2025　┄┄ 2026 parsial dan proyeksi 2027–{end}　
@@ -474,7 +558,7 @@ function Timeline({ s, year, pick, tab }) {
             <span style={{ color: gold }}>　■ Setelah puncak</span>
           )}
         </div>
-        {cash ? (
+        {simulation ? <p>Belah ketupat ungu menandai BEP awal dan lingkaran menandai BEP simulasi. Nilai pada titik ini adalah pendapatan yang sama dengan biaya. Pada titik yang sama, laba biru bernilai nol. Selisih waktu memakai interpolasi linear, sedangkan label menunjukkan tahun pengamatan. BEP 2 menandai peralihan ke rugi setelah puncak laba.</p> : cash ? (
           <p>
             Balik modal memakai akumulasi kas proyek setelah diskonto. BEP laba
             ekuivalen ditampilkan pada grafik umur ekonomis.
@@ -502,7 +586,7 @@ function Timeline({ s, year, pick, tab }) {
             </b>
           </>
         )}
-        {cuts.length > 0 && (
+        {!simulation && cuts.length > 0 && (
           <div className="cuts">
             Titik nol{" "}
             {cuts.map((c) => (

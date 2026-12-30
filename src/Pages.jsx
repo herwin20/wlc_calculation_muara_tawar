@@ -1,3 +1,4 @@
+import BreakEven, {Dictionary} from "./BreakEven";
 import { Study, StatusUnit } from "./Study";
 import Insights from "./Insight";
 import { Cards, Table, Graph, fmt, money, pct } from "./Shared";
@@ -22,6 +23,8 @@ export default function Pages({
     r = s.rows[idx],
     p = s.peak;
   const view = s.combined || data;
+  if (page === 11) return <Dictionary />;
+  if (page === 10) return <BreakEven key={unit+mode} {...{data,s,year,pick,mode}} />;
   if (page === 8) return <Study {...{ data, s, year, mode, go }} />;
   if (page === 9)
     return <StatusUnit {...{ data, s, all, year, change, mode, go }} />;

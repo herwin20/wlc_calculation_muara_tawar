@@ -1,3 +1,5 @@
+import {inspect as inspect8} from "./audit8.cjs";
+import {Markers8,Summary8,Report8} from "./Audit8";
 import { useState, useMemo } from "react";
 import { fmt, money } from "./Shared";
 import { events, simulate } from "./analysis.cjs";
@@ -134,7 +136,7 @@ export function Shift({title,before,after,end,startLabel="Awal → Simulasi"}){
   </div>
 }
 
-export function Timeline({ s, year, pick: changeYear, tab, simulation }) {
+export function Timeline({ s, year, pick: changeYear, tab, simulation, audit, change }) {
   const [inspect,inspectYear]=useState(null)
   const target=s.rows.find(a=>a.y===year)
   function pick(y){
@@ -532,6 +534,7 @@ export function Timeline({ s, year, pick: changeYear, tab, simulation }) {
               />
             </g>
           ))}
+          {audit&&tab<3&&<Markers8 items={audit[s.unit].items} {...{rows,x,y,lines,pick,hover}}/>}
           {simulation && year>=start && <g>
             <circle cx={x(year)} cy={y(target.profit)} r="9" fill="none" stroke={blue} strokeWidth="2.5" pointerEvents="none"/>
             <circle data-drag={year} cx={x(year)} cy={y(target.profit)} r="14" fill="transparent"
@@ -542,6 +545,7 @@ export function Timeline({ s, year, pick: changeYear, tab, simulation }) {
             </circle></g>}
         </svg>
       </div>
+      {audit&&tab<3&&<Report8 audit={audit} unit={s.unit} {...{year,pick,change}} show={v=>{setZoom(false);hover(null);pick(v)}}/>}
       {initial && <div className="cross4">
          {[[initial,'◇ Awal'],[{first,second,cuts},'● Simulasi']].map(([ev,name])=>
          <div key={name}><b>{name}</b>{ev.cuts.length?ev.cuts.map(c=>
@@ -614,9 +618,10 @@ export function Timeline({ s, year, pick: changeYear, tab, simulation }) {
     </>
   );
 }
-export default function Insights({ s, data, year, pick, mode }) {
+export default function Insights({ s, data, year, pick, mode, change }) {
   const [tab, select] = useState(0);
-  const props = { s, data, year, pick, reval: mode === "Skema 2", tab };
+  const audit=useMemo(()=>inspect8(data,mode==="Skema 2"),[data,mode])
+  const props = { s, data, year, pick, change, audit, reval: mode === "Skema 2", tab };
   return (
     <section className="panel insights">
       <div className="chartTabs">
@@ -626,6 +631,7 @@ export default function Insights({ s, data, year, pick, mode }) {
           </button>
         ))}
       </div>
+      {tab<3&&<Summary8 entry={audit[s.unit]}/>}
       {tab === 4 ? <Sensitivity {...props} /> : <Timeline {...props} />}
     </section>
   );

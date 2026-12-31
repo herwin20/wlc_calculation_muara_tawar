@@ -53,7 +53,7 @@ export default function Pages({
     return (
       <>
         <Cards items={summary} />
-        <Insights {...{ data, s, year, pick, mode }} />
+        <Insights {...{ data, s, year, pick, mode, change }} />
         <Table
           title="Kinerja per unit dan blok"
           sub="Rp miliar • Basis 1996 untuk Blok 1–2, 2011 untuk Blok 5, 2021 untuk ST20. Jangan jumlahkan unit dengan bloknya."
